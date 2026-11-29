@@ -1,5 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   COACH OS — COACHRX LOOK + PROGRESS DASHBOARD + NOV 2026 PROGRAMS  v1.0
+   COACH OS — COACHRX LOOK + PROGRESS DASHBOARD + NOV 2026 PROGRAMS  v1.1
+   v1.1 — SIMPLE VIEW (default on): Today · Progress · Athletes · Build ·
+   More. Lab / Studio / Top Speed / Dashboard / key / sentinel under More.
+   Dense panels fold behind one "Show all details" tap per screen. Display
+   only — no data is changed. More → "Show full view" turns it off.
    Coach Austin C., ATC · Head Coach, FitClub CT
 
    1. THEME — deep-navy glass dashboard (CoachRx reference): navy gradient
@@ -30,7 +34,7 @@
 (function(){
 'use strict';
 if(window.CRX){console.warn('coachrx-dropin already loaded');return;}
-const CRX=window.CRX={ver:'1.0'};
+const CRX=window.CRX={ver:'1.1'};
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nrm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -186,6 +190,38 @@ html[data-crx] #td-pick .tp-done,html[data-crx] #td-paper .pp-tools .pp-fin{back
   html[data-crx] .ph-title{font-size:38px !important;}
 }
 @media (min-width:1280px){html[data-crx] #fc-live{display:flex !important;}}
+
+/* profile header buttons wrap instead of widening the roster grid on phones */
+html[data-crx] #pg-athletes .g2>*{min-width:0;}
+html[data-crx] #ath-detail .spread,html[data-crx] #ath-detail .spread .flex{flex-wrap:wrap;}
+
+/* ═══════════════ SIMPLE VIEW (default on) — hides, never deletes ═══════════════ */
+html[data-simple] #nav .tab[data-page="lab"],html[data-simple] #nav .tab[data-page="content"],html[data-simple] #nav .tab[data-page="runner"],
+html[data-simple] #nav .tab[data-page="vald"],html[data-simple] #nav .tab[data-page="film"],html[data-simple] #nav .tab[data-page="sprint"]{display:none !important;}
+html:not([data-simple]) #nav .tab[data-page="more"]{display:none !important;}
+html[data-simple] #key-btn,html[data-simple] #sentinel-btn,html[data-simple] #fc-live{display:none !important;}
+html[data-simple] .ph-sub,html[data-simple] .ph-title::before{display:none !important;}
+html[data-simple] .ph{padding-bottom:12px !important;margin-bottom:16px !important;align-items:center !important;}
+html[data-simple] #pg-today .td-more{display:none !important;}
+html[data-simple]:not(.crx-open-ath) .crx-x-ath,
+html[data-simple]:not(.crx-open-prog) .crx-x-prog,
+html[data-simple]:not(.crx-open-build) .crx-x-build,
+html[data-simple] .crx-x-hide{display:none !important;}
+html:not([data-simple]) .crx-more-btn{display:none !important;}
+.crx-more-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:4px 0 12px;border-radius:14px;border:1px dashed rgba(135,165,240,.3);background:rgba(255,255,255,.03);color:#a9b7da;font:600 12.5px var(--disp);cursor:pointer;}
+.crx-more-btn:hover{color:#fff;border-color:rgba(99,182,247,.6);}
+.crx-more-btn b{color:#fff;font-weight:700;}
+.crx-new-btn{width:100%;min-height:46px;margin:0 0 12px;border-radius:999px;border:0;background:var(--brand);color:#fff;font:700 13px var(--disp);letter-spacing:.03em;cursor:pointer;}
+html:not([data-simple]) .crx-new-btn{display:none !important;}
+html[data-simple].crx-open-build .crx-new-btn{background:rgba(255,255,255,.06);color:#dbe5ff;box-shadow:inset 0 0 0 1px rgba(135,165,240,.3);}
+#crx-menu{position:fixed;z-index:10060;min-width:240px;max-width:calc(100vw - 24px);padding:8px;border-radius:16px;background:#12245a;border:1px solid rgba(135,165,240,.28);box-shadow:0 18px 50px rgba(2,6,24,.55);display:flex;flex-direction:column;gap:2px;}
+#crx-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:#fff;font:600 14px var(--disp);text-align:left;cursor:pointer;}
+#crx-menu button:hover{background:rgba(255,255,255,.07);}
+#crx-menu button small{color:#a9b7da;font:500 12px var(--disp);}
+#crx-menu hr{border:0;border-top:1px solid rgba(135,165,240,.18);margin:6px 4px;}
+#crx-menu .crx-mh{padding:8px 14px 4px;font:700 10px var(--disp);letter-spacing:.12em;text-transform:uppercase;color:#7d8db8;}
+#crx-menu-bg{position:fixed;inset:0;z-index:10059;background:rgba(3,8,26,.35);}
+@media (max-width:899px){#crx-menu{left:12px !important;right:12px !important;top:auto !important;bottom:12px;min-width:0;padding-bottom:calc(8px + env(safe-area-inset-bottom,0));}}
 
 /* ═══════════════ PROGRESS PAGE ═══════════════ */
 #pg-progress .crx-wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
@@ -765,17 +801,158 @@ CRX.autoSeed=async function(){
   return CRX.seed();
 };
 
+/* ═══════════════ 7b. SIMPLE VIEW ═══════════════════════════════════════
+   Default ON. Four tabs + More. Dense panels fold behind one tap per
+   screen. Pure display: tags elements with classes, never edits S. */
+CRX.isSimple=function(){try{return localStorage.getItem('crx_simple')!=='off';}catch(e){return true;}};
+CRX.applySimple=function(){
+  const on=CRX.isSimple();
+  document.documentElement.toggleAttribute('data-simple',on);
+  CRX.mountMore();
+  if(on)CRX.simplify();
+};
+CRX.setSimple=function(on){try{localStorage.setItem('crx_simple',on?'on':'off');}catch(e){}CRX.closeMenu();CRX.applySimple();
+  if(typeof toast==='function')toast(on?'Simple view on':'Full view on — every panel showing');};
+CRX.openZone=function(z,btn){
+  const h=document.documentElement,c='crx-open-'+z,open=!h.classList.contains(c);
+  h.classList.toggle(c,open);
+  document.querySelectorAll('.crx-more-btn[data-z="'+z+'"]').forEach(b=>CRX.labelMore(b));
+  document.querySelectorAll('.crx-new-btn').forEach(b=>{b.textContent=h.classList.contains('crx-open-build')?'Close builder':'+ New program';});
+};
+CRX.labelMore=function(b){
+  const z=b.dataset.z,open=document.documentElement.classList.contains('crx-open-'+z);
+  b.innerHTML=open?'Hide details':'Show all details <b>'+(b.dataset.n||'')+'</b>';
+};
+function moreBtn(z,n){const b=document.createElement('button');b.type='button';b.className='crx-more-btn';b.dataset.z=z;b.dataset.n=n;b.onclick=()=>CRX.openZone(z);CRX.labelMore(b);return b;}
+const tag=(el,z)=>{if(el&&!el.classList.contains('crx-x-'+z))el.classList.add('crx-x-'+z);};
+const head=el=>((el&&el.innerText)||'').replace(/\s+/g,' ').trim().toUpperCase();
+CRX.simplify=function(){
+  if(!CRX.isSimple())return;
+  try{
+    // Athletes header: keep search, + Athlete, Import VALD
+    const pa=document.querySelector('#pg-athletes .ph-actions');
+    if(pa)[...pa.children].forEach(c=>{const t=head(c);if(t==='COMPARE'||c.id==='rx-roster-btn')c.classList.add('crx-x-hide');});
+    // Athlete sub-tabs: Lab + Sprint live under More
+    document.querySelectorAll('#ath-subnav .sb').forEach(b=>{const t=head(b);if(t==='LAB'||t==='SPRINT')b.classList.add('crx-x-hide');});
+    // Athlete profile: header, Metrics, Sessions stay; the rest folds
+    const d=document.getElementById('ath-detail');
+    if(d){
+      let n=0;
+      [...d.children].forEach((c,i)=>{
+        if(c.classList.contains('crx-more-btn'))return;
+        if(i===0)return;
+        const t=head(c.querySelector('.card-title')||c).slice(0,14);
+        if(/^METRICS/.test(t)||/^SESSIONS/.test(t))return;
+        if(c.offsetParent===null&&!c.classList.contains('crx-x-ath'))return;
+        tag(c,'ath');n++;
+      });
+      let b=d.querySelector(':scope > .crx-more-btn');
+      const cnt=d.querySelectorAll(':scope > .crx-x-ath').length;
+      if(cnt&&!b){b=moreBtn('ath',cnt);d.appendChild(b);}
+      else if(b){b.dataset.n=cnt;CRX.labelMore(b);if(d.lastElementChild!==b)d.appendChild(b);}
+    }
+    // Build: list + selected program; setup and AI builder behind "+ New program"
+    tag(document.getElementById('ps-config'),'build');
+    tag(document.getElementById('prog-settings'),'build');
+    tag(document.getElementById('ps-ai'),'build');
+    const side=document.getElementById('ps-side');
+    if(side&&!side.querySelector('.crx-new-btn')){
+      const nb=document.createElement('button');nb.type='button';nb.className='crx-new-btn';
+      nb.textContent=document.documentElement.classList.contains('crx-open-build')?'Close builder':'+ New program';
+      nb.onclick=()=>CRX.openZone('build');side.insertBefore(nb,side.firstChild);
+    }
+    // Program detail: week + Start workout stay; evidence, trends, game adjust, strips fold
+    const pd=document.getElementById('prog-detail');
+    if(pd){
+      const rx=document.getElementById('rx-card');
+      if(rx){
+        [...rx.children].forEach(c=>{if(c.id==='br-panel')return;tag(c,'prog');});
+        const br=document.getElementById('br-panel');
+        if(br)[...br.children].forEach(c=>{const t=head(c);if(t==='ANALYTICS'||t==='SAVE AS TEMPLATE')tag(c,'prog');});
+      }
+      const card=[...pd.children].find(c=>c.classList.contains('card')&&c.id!=='rx-card'&&c.querySelector('.prog-week'));
+      if(card)[...card.children].forEach(c=>{
+        if(c.classList.contains('card-title')||c.classList.contains('prog-week')||c.id==='pb-toolbar'||c.tagName==='BUTTON')return;
+        if(c.querySelector&&[...c.querySelectorAll('button,.btn,span,div')].some(x=>/^W\d+$/.test((x.textContent||'').trim()))&&c.children.length<=14&&head(c).replace(/W\d+/g,'').trim()==='')return; // week tabs
+        tag(c,'prog');
+      });
+      const cnt=pd.querySelectorAll('.crx-x-prog').length;
+      let b=pd.querySelector(':scope > .crx-more-btn');
+      if(cnt&&!b){b=moreBtn('prog','');pd.insertBefore(b,pd.firstChild);}
+      else if(b&&pd.firstElementChild!==b)pd.insertBefore(b,pd.firstChild);
+      if(b){b.dataset.n='';CRX.labelMore(b);b.innerHTML=document.documentElement.classList.contains('crx-open-prog')?'Hide evidence, trends &amp; adjustments':'Show evidence, trends &amp; game adjust';}
+    }
+  }catch(e){console.warn('[CRX] simplify',e);}
+};
+/* ---- More tab + menu ---- */
+CRX.MORE_PAGES=['lab','content','runner','vald','film','sprint','dash-old'];
+CRX.mountMore=function(){
+  const nav=document.getElementById('nav');if(!nav)return;
+  if(!nav.querySelector('.tab[data-page="more"]')){
+    const t=document.createElement('div');t.className='tab';t.dataset.page='more';
+    t.innerHTML='<span class="ti">⋯</span>More';t.onclick=e=>{e.stopPropagation();CRX.openMenu(t);};
+    nav.appendChild(t);
+  }
+  CRX.markMore();
+};
+CRX.markMore=function(){
+  const t=document.querySelector('#nav .tab[data-page="more"]');if(!t)return;
+  const p=S.page;const onMore=CRX.isSimple()&&['lab','content','runner','vald','film','sprint'].includes(p)||(p==='dash'&&!document.getElementById('pg-today')?.classList.contains('active'));
+  t.classList.toggle('active',!!onMore);
+};
+CRX.closeMenu=function(){['crx-menu','crx-menu-bg'].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});};
+CRX.openMenu=function(anchor){
+  if(document.getElementById('crx-menu')){CRX.closeMenu();return;}
+  const bg=document.createElement('div');bg.id='crx-menu-bg';bg.onclick=CRX.closeMenu;document.body.appendChild(bg);
+  const m=document.createElement('div');m.id='crx-menu';
+  const item=(label,sub,fn)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span>'+label+'</span>'+(sub?'<small>'+sub+'</small>':'');b.onclick=()=>{CRX.closeMenu();try{fn();}catch(e){console.warn(e);}};return b;};
+  const click=(sel,page)=>()=>{const run=()=>{const el=typeof sel==='function'?sel():document.querySelector(sel);if(el)el.click();};if(page){go(page);setTimeout(run,120);}else run();};
+  m.innerHTML='<div class="crx-mh">Tools</div>';
+  m.appendChild(item('Lab','Squat + sprint screens',()=>go('lab')));
+  m.appendChild(item('Top Speed','AssaultRunner',()=>go('runner')));
+  m.appendChild(item('Studio','Content',()=>go('content')));
+  m.appendChild(item('Dashboard','Alerts · retests · PRs',()=>{if(window.TD&&TD.goPage)TD.goPage('dash');else go('dash');}));
+  m.appendChild(document.createElement('hr'));
+  const h=document.createElement('div');h.className='crx-mh';h.textContent='Roster';m.appendChild(h);
+  m.appendChild(item('Compare athletes','',click(()=>[...document.querySelectorAll('#pg-athletes .ph-actions .btn')].find(b=>head(b)==='COMPARE'),'athletes')));
+  m.appendChild(item('Merge roster','',click('#rx-roster-btn','athletes')));
+  m.appendChild(document.createElement('hr'));
+  const h2=document.createElement('div');h2.className='crx-mh';h2.textContent='Settings';m.appendChild(h2);
+  const sync=typeof syncOn==='function'&&syncOn();
+  m.appendChild(item('Settings','AI key · '+(sync?'sync on':'local only'),()=>{if(typeof openModal==='function')openModal('m-settings');else{const k=document.getElementById('key-btn');if(k)k.click();}}));
+  m.appendChild(item('Sentinel','',()=>{if(typeof openSentinel==='function')openSentinel();}));
+  m.appendChild(item(CRX.isSimple()?'Show full view':'Back to simple view',CRX.isSimple()?'Every panel':'',()=>CRX.setSimple(!CRX.isSimple())));
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect();
+  if(window.innerWidth>=900){m.style.top=(r.bottom+6)+'px';m.style.left=Math.min(window.innerWidth-m.offsetWidth-12,Math.max(12,r.left+r.width/2-m.offsetWidth/2))+'px';}
+};
+CRX.wrapGo=function(){
+  if(typeof window.go!=='function'||window.go.__crx)return;
+  const prev=window.go;
+  const f=function(){const r=prev.apply(this,arguments);try{CRX.closeMenu();CRX.markMore();setTimeout(CRX.simplify,30);}catch(e){}return r;};
+  f.__crx=true;window.go=f;
+  ['showAthDetail','showProgDetail'].forEach(fn=>{
+    if(typeof window[fn]!=='function'||window[fn].__crxs)return;
+    const p=window[fn];const g=function(){const r=p.apply(this,arguments);try{CRX.simplify();}catch(e){}return r;};g.__crxs=true;g.__crx=p.__crx;window[fn]=g;
+  });
+};
+CRX.observeSimple=function(){
+  const t=document.getElementById('pages');if(!t||CRX._sobs)return;
+  CRX._sobs=new MutationObserver(()=>{clearTimeout(CRX._st);CRX._st=setTimeout(CRX.simplify,140);});
+  CRX._sobs.observe(t,{childList:true,subtree:true});
+};
+
 /* ═══════════════ 8. BOOT ════════════════════════════════════════════════ */
 CRX.boot=function(){
   CRX.mountTheme();
   let tries=0;
-  const t=()=>{const ok=CRX.mountPage();CRX.wrapLetters();CRX.wrapProfile();if(!ok&&++tries<40)setTimeout(t,150);else if(S.page==='progress')CRX.render();};
+  const t=()=>{const ok=CRX.mountPage();CRX.wrapLetters();CRX.wrapProfile();CRX.wrapGo();CRX.applySimple();CRX.observeSimple();if(!ok&&++tries<40)setTimeout(t,150);else if(S.page==='progress')CRX.render();};
   t();
   // stay last in <head>: other layers re-append their styles on load
   try{new MutationObserver(()=>{if(!CRX.off()&&document.head.lastElementChild&&document.head.lastElementChild.id!=='crx-theme')CRX.mountTheme();}).observe(document.head,{childList:true});}catch(e){}
   try{new MutationObserver(()=>{const h=document.getElementById('rsl-host');if(h&&h.shadowRoot&&!h.shadowRoot.getElementById('crx-shadow'))CRX.mountTheme();}).observe(document.getElementById('pages')||document.body,{childList:true});}catch(e){}
 };
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(CRX.boot,700));else setTimeout(CRX.boot,700);
-window.addEventListener('load',()=>{setTimeout(()=>{CRX.mountTheme();CRX.mountPage();CRX.wrapLetters();},1800);
+window.addEventListener('load',()=>{setTimeout(()=>{CRX.mountTheme();CRX.mountPage();CRX.wrapLetters();CRX.wrapProfile();CRX.wrapGo();CRX.applySimple();CRX.observeSimple();},1800);
   setTimeout(()=>{CRX.autoSeed().catch(e=>console.warn('[CRX] seed failed',e));},6500);});
 })();
