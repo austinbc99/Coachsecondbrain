@@ -14587,6 +14587,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 
 
+
+
+
 <script data-src="coachrx-dropin.js">
 /* ═══════════════════════════════════════════════════════════════════════
    COACH OS — COACHRX LOOK + PROGRESS DASHBOARD + NOV 2026 PROGRAMS  v1.1
@@ -14594,6 +14597,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    More. Lab / Studio / Top Speed / Dashboard / key / sentinel under More.
    Dense panels fold behind one "Show all details" tap per screen. Display
    only — no data is changed. More → "Show full view" turns it off.
+   v1.2 — tap any Progress card for a full-screen graph (every point,
+   history table with change vs previous / vs first, athlete ‹ › paging);
+   athlete profile gets a Progression card of tap-to-expand trend tiles.
    Coach Austin C., ATC · Head Coach, FitClub CT
 
    1. THEME — deep-navy glass dashboard (CoachRx reference): navy gradient
@@ -14624,7 +14630,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (function(){
 'use strict';
 if(window.CRX){console.warn('coachrx-dropin already loaded');return;}
-const CRX=window.CRX={ver:'1.1'};
+const CRX=window.CRX={ver:'1.2'};
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nrm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -14813,6 +14819,62 @@ html[data-simple].crx-open-build .crx-new-btn{background:rgba(255,255,255,.06);c
 #crx-menu-bg{position:fixed;inset:0;z-index:10059;background:rgba(3,8,26,.35);}
 @media (max-width:899px){#crx-menu{left:12px !important;right:12px !important;top:auto !important;bottom:12px;min-width:0;padding-bottom:calc(8px + env(safe-area-inset-bottom,0));}}
 
+/* ═══════════════ EXPANDED GRAPH + PROFILE TILES ═══════════════ */
+#pg-progress .crx-click{cursor:pointer;transition:transform .12s,border-color .12s;}
+#pg-progress .crx-click:hover{border-color:rgba(99,182,247,.45);}
+#pg-progress .crx-click:active{transform:scale(.995);}
+#pg-progress .crx-exp{margin-left:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);color:#cfe0ff;font:700 13px var(--disp);}
+#pg-progress .crx-src+.crx-exp{margin-left:8px;} #pg-progress .crx-ch .crx-exp:first-of-type{margin-left:auto;}
+#pg-progress .crx-src{margin-left:auto;}
+#crx-ex{position:fixed;inset:0;z-index:10070;background:rgba(3,8,26,.72);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:28px 16px 40px;font-family:var(--disp);}
+#crx-ex .crx-ex-box{width:min(900px,100%);background:linear-gradient(180deg,#17306e,#10224f);border:1px solid rgba(135,165,240,.25);border-radius:22px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);color:#fff;}
+#crx-ex .crx-ex-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+#crx-ex .crx-ex-who{display:flex;flex-direction:column;min-width:0;flex:1;}
+#crx-ex .crx-ex-who b{font:800 20px var(--disp);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#crx-ex .crx-ex-who span{font:600 12px var(--disp);color:#a9b7da;}
+#crx-ex .crx-ex-nav,#crx-ex .crx-ex-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(135,165,240,.3);background:rgba(255,255,255,.05);color:#fff;font:600 22px/1 var(--disp);cursor:pointer;flex:none;}
+#crx-ex .crx-ex-x{font-size:24px;}
+#crx-ex .crx-seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid rgba(135,165,240,.14);}
+#crx-ex .crx-seg button{min-height:34px;min-width:48px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#a9b7da;font:700 12px var(--disp);cursor:pointer;}
+#crx-ex .crx-seg button.on{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85);}
+#crx-ex .crx-ex-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid rgba(135,165,240,.18);}
+#crx-ex .crx-ex-tabs button{flex:none;min-height:40px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:#a9b7da;font:700 11.5px var(--disp);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;}
+#crx-ex .crx-ex-tabs button.on{color:#fff;border-bottom-color:#63b6f7;}
+#crx-ex .crx-chips{display:flex;gap:6px;flex-wrap:wrap;}
+#crx-ex .crx-chips button{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(135,165,240,.2);background:transparent;color:#a9b7da;font:600 12px var(--disp);cursor:pointer;}
+#crx-ex .crx-chips button.on{border-color:rgba(99,182,247,.7);background:rgba(61,139,242,.16);color:#fff;}
+#crx-ex .crx-strip{display:flex;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(10,20,52,.45);border:1px solid rgba(135,165,240,.12);font:500 13px/1.4 var(--disp);color:#dfe8ff;}
+#crx-ex .crx-strip i{font-style:normal;font-weight:800;} #crx-ex .crx-strip i.up{color:#4fd18b;} #crx-ex .crx-strip i.dn{color:#f2b45a;} #crx-ex .crx-strip i.eq{color:#a9b7da;}
+#crx-ex .crx-kpi{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+#crx-ex .crx-kpi b{font:800 38px/1 var(--disp);letter-spacing:-.03em;}
+#crx-ex .crx-kpi u{text-decoration:none;font:600 14px var(--disp);color:#a9b7da;}
+#crx-ex .crx-d{display:inline-flex;padding:3px 9px;border-radius:999px;font:700 12px var(--disp);background:rgba(255,255,255,.08);}
+#crx-ex .crx-d.good{background:rgba(79,209,139,.14);color:#4fd18b;} #crx-ex .crx-d.bad{background:rgba(242,180,90,.14);color:#f2b45a;}
+#crx-ex .crx-sub{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:500 12px var(--disp);color:#a9b7da;}
+#crx-ex .crx-leg{display:flex;gap:12px;flex-wrap:wrap;} #crx-ex .crx-leg span{display:inline-flex;align-items:center;gap:5px;}
+#crx-ex .crx-leg i{width:8px;height:8px;border-radius:50%;display:inline-block;} #crx-ex .crx-leg i.l{background:#e9f1ff;} #crx-ex .crx-leg i.b{background:#3a5d93;border-radius:2px;}
+#crx-ex .crx-ex-chart{background:rgba(6,14,40,.35);border:1px solid rgba(135,165,240,.12);border-radius:16px;padding:10px 8px 4px;}
+#crx-ex .crx-svg{width:100%;height:auto;display:block;overflow:visible;}
+#crx-ex .crx-ex-tbl{width:100%;border-collapse:collapse;font:500 13px var(--disp);font-variant-numeric:tabular-nums;}
+#crx-ex .crx-ex-tbl th{text-align:left;font:700 10px var(--disp);letter-spacing:.09em;text-transform:uppercase;color:#7d8db8;padding:8px 10px;border-bottom:1px solid rgba(135,165,240,.18);}
+#crx-ex .crx-ex-tbl td{padding:10px;border-bottom:1px solid rgba(135,165,240,.1);color:#e6eeff;}
+#crx-ex .crx-ex-tbl td small{color:#7d8db8;font-size:11px;}
+#crx-ex .crx-ex-tbl td.v{font-weight:800;color:#fff;} #crx-ex .crx-ex-tbl td.g{color:#4fd18b;font-weight:700;} #crx-ex .crx-ex-tbl td.b{color:#f2b45a;font-weight:700;} #crx-ex .crx-ex-tbl td.z{color:#a9b7da;}
+#crx-ex .crx-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed rgba(135,165,240,.25);border-radius:14px;color:#a9b7da;text-align:center;padding:16px;}
+#crx-ex .crx-empty b{color:#fff;}
+@media (max-width:600px){#crx-ex{padding:0;}#crx-ex .crx-ex-box{border-radius:0;min-height:100%;padding:14px 12px calc(24px + env(safe-area-inset-bottom,0));}#crx-ex .crx-ex-top .crx-seg{order:5;width:100%;justify-content:space-between;}#crx-ex .crx-seg button{flex:1;}#crx-ex .crx-ex-tbl td,#crx-ex .crx-ex-tbl th{padding:8px 6px;}}
+#crx-tiles-card .crx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.crx-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 12px 8px;border-radius:14px;border:1px solid rgba(135,165,240,.16);background:rgba(255,255,255,.04);color:#fff;text-align:left;cursor:pointer;font-family:var(--disp);min-width:0;}
+.crx-tile:hover{border-color:rgba(99,182,247,.55);background:rgba(61,139,242,.08);}
+.crx-tile .crx-tl{display:flex;justify-content:space-between;width:100%;font:700 10px var(--disp);letter-spacing:.1em;text-transform:uppercase;color:#a9b7da;}
+.crx-tile .crx-tl i{font-style:normal;color:#63b6f7;font-size:14px;line-height:10px;}
+.crx-tile .crx-tv{display:flex;align-items:baseline;gap:6px;min-width:0;}
+.crx-tile .crx-tv b{font:800 22px/1 var(--disp);letter-spacing:-.02em;}
+.crx-tile .crx-tv small{font:600 11px var(--disp);color:#a9b7da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.crx-tile .crx-d{display:inline-flex;padding:2px 7px;border-radius:999px;font:700 10.5px var(--disp);background:rgba(255,255,255,.08);color:#e6eeff;}
+.crx-tile .crx-d.good{background:rgba(79,209,139,.14);color:#4fd18b;} .crx-tile .crx-d.bad{background:rgba(242,180,90,.14);color:#f2b45a;}
+.crx-tile svg{width:100%;height:auto;display:block;margin-top:2px;}
+
 /* ═══════════════ PROGRESS PAGE ═══════════════ */
 #pg-progress .crx-wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
 #pg-progress .crx-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
@@ -14982,8 +15044,9 @@ const md=d=>{const t=new Date(d+'T12:00:00');return isNaN(t)?[d,'']:[MON[t.getMo
 CRX.fmt=(v,dp)=>v==null||isNaN(v)?'—':(+v).toFixed(dp==null?1:dp);
 CRX.fmtD=(v,dp)=>v==null||isNaN(v)?'—':String(parseFloat((+v).toFixed(dp==null?1:dp)));
 CRX.chart=function(o){
-  const W=340,H=176,PL=8,PR=8,PT=26,PB=30;
-  const dates=[...new Set([].concat((o.line||[]).map(p=>p.d),(o.bars||[]).map(p=>p.d)))].sort().slice(-12);
+  const mini=!!o.mini;
+  const W=o.W||340,H=o.H||176,PL=mini?3:8,PR=mini?3:8,PT=mini?6:26,PB=mini?4:30;
+  const dates=[...new Set([].concat((o.line||[]).map(p=>p.d),(o.bars||[]).map(p=>p.d)))].sort().slice(-(o.max||12));
   if(!dates.length)return '';
   const n=dates.length, slot=(W-PL-PR)/n, cx=i=>PL+slot*(i+.5);
   const ih=H-PT-PB;
@@ -14998,7 +15061,7 @@ CRX.chart=function(o){
     bars.forEach(p=>{
       const i=dates.indexOf(p.d), h=Math.max(3,ih*(p.v/bmax)), x=cx(i)-bw/2, y=PT+ih-h, last=i===n-1;
       svg+='<path d="M'+x+','+(y+h)+'V'+(y+4)+'q0,-4 4,-4h'+(bw-8)+'q4,0 4,4V'+(y+h)+'Z" fill="'+(last?'#63b6f7':'#3a5d93')+'" opacity="'+(last?1:.85)+'"/>';
-      if(last&&!(o.line||[]).length)svg+='<text x="'+cx(i)+'" y="'+(y-7)+'" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Inter,sans-serif">'+esc(o.barFmt?o.barFmt(p.v):Math.round(p.v))+'</text>';
+      if(!mini&&(last||o.labelAll)&&!(o.line||[]).length)svg+='<text x="'+cx(i)+'" y="'+(y-7)+'" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Inter,sans-serif">'+esc(o.barFmt?o.barFmt(p.v):Math.round(p.v))+'</text>';
     });
   }
   // line
@@ -15012,12 +15075,14 @@ CRX.chart=function(o){
     const pts=line.map(p=>[cx(dates.indexOf(p.d)),y(p.v)]);
     if(pts.length>1)svg+='<polyline points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'" fill="none" stroke="#e9f1ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity=".92"/>';
     pts.forEach((q,i)=>{const last=i===pts.length-1;
-      svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="'+(last?5.2:3.6)+'" fill="#eef4ff"'+(last?' stroke="rgba(99,182,247,.55)" stroke-width="4"':'')+'/>';});
+      svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="'+(mini?(last?3:1.8):(last?5.2:3.6))+'" fill="#eef4ff"'+(last&&!mini?' stroke="rgba(99,182,247,.55)" stroke-width="4"':'')+'/>';
+      if(o.labelAll&&!last&&!mini)svg+='<text x="'+q[0].toFixed(1)+'" y="'+Math.max(12,q[1]-10).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="600" fill="rgba(225,235,255,.75)" font-family="Inter,sans-serif">'+esc(o.lineFmt?o.lineFmt(line[i].v):line[i].v)+'</text>';});
     const lp=line[line.length-1], lq=pts[pts.length-1];
-    svg+='<text x="'+Math.min(W-PR-2,Math.max(PL+14,lq[0])).toFixed(1)+'" y="'+Math.max(13,lq[1]-11).toFixed(1)+'" text-anchor="'+(lq[0]>W-40?'end':'middle')+'" font-size="13" font-weight="800" fill="#fff" font-family="Inter,sans-serif">'+esc(o.lineFmt?o.lineFmt(lp.v):lp.v)+'</text>';
+    if(!mini)svg+='<text x="'+Math.min(W-PR-2,Math.max(PL+14,lq[0])).toFixed(1)+'" y="'+Math.max(13,lq[1]-11).toFixed(1)+'" text-anchor="'+(lq[0]>W-40?'end':'middle')+'" font-size="13" font-weight="800" fill="#fff" font-family="Inter,sans-serif">'+esc(o.lineFmt?o.lineFmt(lp.v):lp.v)+'</text>';
   }
+  if(mini)return svg+'</svg>';
   // x labels: month over day, like the reference
-  const every=n>8?2:1;
+  const every=Math.max(1,Math.ceil(n/(o.W&&o.W>500?14:8)));
   dates.forEach((d,i)=>{if((n-1-i)%every)return;const [m,dd]=md(d);
     svg+='<text x="'+cx(i).toFixed(1)+'" y="'+(H-15)+'" text-anchor="middle" font-size="8.5" font-weight="600" fill="rgba(200,214,250,.58)" font-family="Inter,sans-serif">'+m+'</text>'
        +'<text x="'+cx(i).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle" font-size="8.5" font-weight="600" fill="rgba(200,214,250,.58)" font-family="Inter,sans-serif">'+dd+'</text>';});
@@ -15059,8 +15124,8 @@ CRX.inRange=function(arr){
 const ICON={readiness:['◔',''],speed:['⚡','solid'],power:['↑',''],strength:['S','solid'],load:['◷',''],ohm:['F','warm']};
 function card(id,title,body,src){
   const ic=ICON[id]||['',''];
-  return '<div class="crx-card" data-card="'+id+'"><div class="crx-ch"><span class="crx-ct">'+esc(title)+'</span><span class="crx-ico '+ic[1]+'">'+ic[0]+'</span>'
-    +(src?'<span class="crx-src">'+esc(src)+'</span>':'')+'</div>'+body+'</div>';
+  return '<div class="crx-card crx-click" data-card="'+id+'" role="button" tabindex="0" onclick="if(!event.target.closest(\'.crx-chips\'))CRX.expand(\''+id+'\')"><div class="crx-ch"><span class="crx-ct">'+esc(title)+'</span><span class="crx-ico '+ic[1]+'">'+ic[0]+'</span>'
+    +(src?'<span class="crx-src">'+esc(src)+'</span>':'')+'<span class="crx-exp" aria-hidden="true">⤢</span></div>'+body+'</div>';
 }
 function empty(t,s){return '<div class="crx-empty"><b>'+esc(t)+'</b>'+esc(s||'')+'</div>';}
 function strip(ins){const g={up:'↗',dn:'↘',eq:'→'}[ins.i]||'→';return '<div class="crx-strip"><i class="'+ins.i+'">'+g+'</i><span>'+esc(ins.t)+'</span></div>';}
@@ -15237,6 +15302,7 @@ CRX.wrapProfile=function(){
   const prev=window.showAthDetail;
   const f=function(id){
     const r=prev.apply(this,arguments);
+    try{CRX._lastAth=id;CRX.mountTiles();}catch(e){console.warn('[CRX] tiles',e);}
     try{
       const det=document.getElementById('ath-detail');
       if(det&&!det.querySelector('.crx-prof-btn')){
@@ -15247,6 +15313,109 @@ CRX.wrapProfile=function(){
     return r;
   };
   f.__crx=true;window.showAthDetail=f;
+};
+
+/* ═══════════════ 5b. EXPANDED GRAPH + PROFILE PROGRESSION ══════════════
+   CRX.models(ath) describes every chartable series per area; the Progress
+   cards, the profile tiles and the full-screen view all open from it. */
+CRX.models=function(ath){
+  const M={},opt=(k,o)=>Object.assign({k},o);
+  const met=(keys)=>keys.map(k=>{const D=CRX.METRICS[k]||{};const s=CRX.metricSeries(ath,k);return s.length?opt(k,{l:D.label||k,line:s,lower:!!D.lower,unit:D.unit||'',dp:D.dp==null?1:D.dp,ck:k}):null;}).filter(Boolean);
+  const r=CRX.readinessSeries(ath);
+  M.readiness={title:'Readiness',opts:[]};
+  if(r.cmj.length)M.readiness.opts.push(opt('cmj',{l:'Check CMJ',line:r.cmj,bars:r.well,barLabel:'Wellness',unit:'',dp:1,ck:'cmj'}));
+  if(r.rsi.length)M.readiness.opts.push(opt('rsi',{l:'Check RSI',line:r.rsi,unit:'',dp:2,ck:'rsi'}));
+  if(r.well.length)M.readiness.opts.push(opt('well',{l:'Wellness',line:r.well,unit:'/100',dp:0,ck:'_well'}));
+  M.speed={title:'Speed',opts:met(['spd','fly10','cod','pro_agility','sprint40'])};
+  M.power={title:'Power',opts:met(['dj_rsi','cmj','cmj_rsimod','hop_force','sl_hop_l','sl_hop_r','sl_jump_force_l','sl_jump_force_r','bj','vj','nf'])};
+  const st=CRX.strengthSeries(ath);
+  M.strength={title:'Strength',opts:Object.keys(st.lifts).sort((a,b)=>st.lifts[b].length-st.lifts[a].length).map(n=>opt(n,{l:n.replace(/,.*$/,'').replace(/\s*\(.*\)/,''),line:st.lifts[n],bars:st.tonnage,barLabel:'Weekly volume (lb)',unit:'lb e1RM',dp:0,ck:'_e1rm'}))};
+  if(!M.strength.opts.length&&st.tonnage.length)M.strength.opts.push(opt('ton',{l:'Weekly volume',bars:st.tonnage,barLabel:'Weekly volume (lb)',unit:'lb',dp:0,ck:'_ton'}));
+  const L=CRX.loadSeries(ath);
+  M.load={title:'Training Load',opts:[]};
+  if(L.load.length)M.load.opts.push(opt('load',{l:'sRPE × min',bars:L.load,barLabel:'Weekly load (AU)',line:L.comp,lineLabel:'Sets done %',unit:'AU',dp:0,ck:'_load'}));
+  else if(L.sess.length)M.load.opts.push(opt('sess',{l:'Sessions',bars:L.sess,barLabel:'Sessions / week',line:L.comp,lineLabel:'Sets done %',unit:'sessions',dp:0,ck:'_sess'}));
+  const o=CRX.ohmSeries(ath),lab={ohm_cf20:'CF 20 lb',ohm_cf40:'CF 40 lb',ohm_cf60:'CF 60 lb',ohm_cf80:'CF 80 lb',run:'Resisted run',pull:'CS pull',profile:'Profile'};
+  M.ohm={title:'OHM Force',opts:Object.keys(o).map(k=>opt(k,{l:lab[k]||k,bars:o[k],barLabel:'Best rep',unit:'peak',dp:0,ck:'_ohm'}))};
+  return M;
+};
+CRX.mainSeries=x=>(x.line&&x.line.length&&!x.lineLabel)?x.line:(x.bars||x.line||[]);
+CRX.pickOpt=function(m,id){if(!m||!m.opts.length)return null;return m.opts.find(x=>x.k===CRX.state.pick[id])||m.opts.slice().sort((a,b)=>CRX.mainSeries(b).length-CRX.mainSeries(a).length)[0];};
+
+/* ---- full-screen view ---- */
+CRX.expand=function(id,athId){
+  const ath=(S.athletes||[]).find(a=>a.id===(athId||CRX.state.ath));if(!ath)return;
+  CRX._ex={id,ath:ath.id};CRX.renderExpand();
+};
+CRX.closeExpand=function(){const e=document.getElementById('crx-ex');if(e)e.remove();CRX._ex=null;document.removeEventListener('keydown',CRX._exKey);};
+CRX._exKey=e=>{if(e.key==='Escape')CRX.closeExpand();};
+CRX.exPick=function(k){CRX.state.pick[CRX._ex.id]=k;keepState();CRX.renderExpand();if(S.page==='progress')CRX.render();};
+CRX.exRange=function(r){CRX.state.range=r;keepState();CRX.renderExpand();if(S.page==='progress')CRX.render();};
+CRX.exAth=function(dir){const R=CRX.roster();const i=R.findIndex(a=>a.id===CRX._ex.ath);const a=R[(i+dir+R.length)%R.length];CRX._ex.ath=a.id;CRX.renderExpand();};
+CRX.renderExpand=function(){
+  if(!CRX._ex)return;
+  const ath=(S.athletes||[]).find(a=>a.id===CRX._ex.ath);if(!ath)return CRX.closeExpand();
+  const id=CRX._ex.id, M=CRX.models(ath), m=M[id]||{title:id,opts:[]};
+  let host=document.getElementById('crx-ex');
+  if(!host){host=document.createElement('div');host.id='crx-ex';host.onclick=e=>{if(e.target===host)CRX.closeExpand();};document.body.appendChild(host);document.addEventListener('keydown',CRX._exKey);}
+  const tabs=Object.keys(M).map(k=>'<button class="'+(k===id?'on':'')+'" onclick="CRX._ex.id=\''+k+'\';CRX.renderExpand()">'+esc(M[k].title)+(M[k].opts.length?'':' ·')+'</button>').join('');
+  let body='';
+  const cur=CRX.pickOpt(m,id);
+  if(!cur)body='<div class="crx-empty" style="min-height:260px"><b>No '+esc(m.title.toLowerCase())+' data yet</b>Log it and the full history shows here.</div>';
+  else{
+    const all=CRX.mainSeries(cur), inR=CRX.inRange(all), s=inR.length?inR:all;
+    const c=CRX.change(s,cur.ck);
+    const last=all[all.length-1];
+    const ins=c?CRX.insight(c,cur.l,cur.unit&&cur.unit.length<4?cur.unit:'',cur.dp):{i:'eq',t:''};
+    const lineFmt=v=>cur.lineLabel?Math.round(v)+'%':CRX.fmt(v,cur.dp);
+    const clip=arr=>arr?CRX.inRange(arr).length?CRX.inRange(arr):arr:arr;
+    body='<div class="crx-chips">'+m.opts.map(o=>'<button class="'+(o.k===cur.k?'on':'')+'" onclick="CRX.exPick(\''+String(o.k).replace(/'/g,"\\'")+'\')">'+esc(o.l)+'</button>').join('')+'</div>'
+      +strip(ins)
+      +kpi(cur.lineLabel?Math.round(last.v).toLocaleString():CRX.fmt(last.v,cur.dp),cur.unit,c,cur.dp,cur.lower)
+      +'<div class="crx-sub"><span>'+rangeTxt(s)+(inR.length?'':' (all — nothing in '+CRX.state.range+')')+'</span><span class="crx-leg">'
+        +(cur.line&&cur.line.length?'<span><i class="l"></i>'+esc(cur.lineLabel||cur.l)+(cur.lower?' (faster = up)':'')+'</span>':'')
+        +(cur.bars&&cur.bars.length?'<span><i class="b"></i>'+esc(cur.barLabel||'')+'</span>':'')+'</span></div>'
+      +'<div class="crx-ex-chart">'+CRX.chart({W:window.innerWidth<600?380:760,H:window.innerWidth<600?240:300,max:window.innerWidth<600?16:40,labelAll:s.length<=(window.innerWidth<600?6:14),line:clip(cur.line),bars:clip(cur.bars),lower:cur.lower,lineFmt,barFmt:v=>Math.round(v).toLocaleString(),aria:cur.l})+'</div>';
+    // history table, newest first
+    const rows=s.slice().reverse().map((p,i,arr)=>{
+      const prev=arr[i+1], first=s[0];
+      const dd=(a,b)=>{if(!b||a===b)return '<td class="z">—</td>';const d=a.v-b.v;const better=(cur.lower?-d:d)>0;const big=Math.abs(d)>=(c&&c.noise?c.noise:0);return '<td class="'+(d===0?'z':(big?(better?'g':'b'):'z'))+'">'+(d>0?'+':'−')+CRX.fmtD(Math.abs(d),cur.dp)+'</td>';};
+      return '<tr><td>'+esc(shortDate(p.d))+' <small>'+p.d.slice(0,4)+'</small></td><td class="v">'+esc(cur.lineLabel?Math.round(p.v).toLocaleString():CRX.fmt(p.v,cur.dp))+'</td>'+dd(p,prev)+dd(p,first)+'</tr>';
+    }).join('');
+    body+='<table class="crx-ex-tbl"><thead><tr><th>Date</th><th>'+esc(cur.lineLabel?(cur.barLabel||'Value'):cur.l)+'</th><th>vs previous</th><th>vs first</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  }
+  host.innerHTML='<div class="crx-ex-box" role="dialog" aria-label="'+esc(m.title)+'">'
+    +'<div class="crx-ex-top"><button class="crx-ex-nav" onclick="CRX.exAth(-1)" aria-label="Previous athlete">‹</button><div class="crx-ex-who"><b>'+esc(fullName(ath))+'</b><span>'+esc(m.title)+'</span></div><button class="crx-ex-nav" onclick="CRX.exAth(1)" aria-label="Next athlete">›</button>'
+    +'<div class="crx-seg">'+['4W','12W','All'].map(r=>'<button class="'+(CRX.state.range===r?'on':'')+'" onclick="CRX.exRange(\''+r+'\')">'+r+'</button>').join('')+'</div>'
+    +'<button class="crx-ex-x" onclick="CRX.closeExpand()" aria-label="Close">×</button></div>'
+    +'<div class="crx-ex-tabs">'+tabs+'</div>'+body+'</div>';
+};
+
+/* ---- athlete profile: Progression tiles ---- */
+CRX.tilesHtml=function(ath){
+  const M=CRX.models(ath);
+  const tiles=Object.keys(M).map(id=>{
+    const m=M[id],cur=CRX.pickOpt(m,id);
+    if(!cur)return '';
+    const all=CRX.mainSeries(cur),c=CRX.change(all,cur.ck),last=all[all.length-1];
+    let d='';
+    if(c&&c.dir!=='base'&&c.delta!==0){const better=(cur.lower?-c.delta:c.delta)>0;d='<span class="crx-d '+(c.dir==='eq'?'':(better?'good':'bad'))+'">'+(c.delta>0?'↑':'↓')+CRX.fmtD(Math.abs(c.delta),cur.dp)+'</span>';}
+    return '<button class="crx-tile" onclick="CRX.expand(\''+id+'\',\''+ath.id+'\')"><span class="crx-tl">'+esc(m.title)+'<i>›</i></span>'
+      +'<span class="crx-tv"><b>'+esc(cur.lineLabel?Math.round(last.v).toLocaleString():CRX.fmt(last.v,cur.dp))+'</b><small>'+esc(cur.l)+'</small></span>'+d
+      +CRX.chart({W:200,H:46,mini:true,line:cur.lineLabel?null:cur.line,bars:cur.lineLabel||!cur.line?cur.bars:null,lower:cur.lower,max:10})+'</button>';
+  }).filter(Boolean);
+  return '<div class="card-title" style="justify-content:space-between;"><span>Progression</span><button class="btn btn-sm" onclick="CRX.state.ath=\''+ath.id+'\';go(\'progress\')">Open Progress</button></div>'
+    +(tiles.length?'<div class="crx-tiles">'+tiles.join('')+'</div>':'<div class="muted" style="padding:6px 0 2px;">No trend data yet — log a test or session and it charts here.</div>');
+};
+CRX.mountTiles=function(){
+  const d=document.getElementById('ath-detail');if(!d)return;
+  const id=S.selAth||(CRX._lastAth);const ath=(S.athletes||[]).find(a=>a.id===id);if(!ath)return;
+  let c=document.getElementById('crx-tiles-card');
+  if(!c){c=document.createElement('div');c.className='card';c.id='crx-tiles-card';}
+  if(c.dataset.ath!==ath.id||!c.innerHTML){c.dataset.ath=ath.id;c.innerHTML=CRX.tilesHtml(ath);}
+  const metrics=[...d.children].find(x=>/^—?\s*METRICS/.test(((x.querySelector('.card-title')||x).innerText||'').trim().toUpperCase()));
+  const anchor=metrics||d.children[0];
+  if(anchor&&c.previousElementSibling!==anchor)anchor.after(c);
 };
 
 /* ═══════════════ 6. TODAY SHEET LETTERING ═══════════════════════════════ */
@@ -15432,7 +15601,7 @@ CRX.simplify=function(){
         if(c.classList.contains('crx-more-btn'))return;
         if(i===0)return;
         const t=head(c.querySelector('.card-title')||c).slice(0,14);
-        if(/^METRICS/.test(t)||/^SESSIONS/.test(t))return;
+        if(/^METRICS/.test(t)||/^SESSIONS/.test(t)||c.id==='crx-tiles-card')return;
         if(c.offsetParent===null&&!c.classList.contains('crx-x-ath'))return;
         tag(c,'ath');n++;
       });
