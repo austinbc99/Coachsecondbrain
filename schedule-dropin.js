@@ -51,7 +51,7 @@ DS.NEW_ROSTER=[
 ];
 /* added later: own flag so devices that already ran the first roster still get them */
 DS.NEW_ROSTER2=[
-  {id:'ds-leah-larit',first:'Leah',last:'Larit',age:'18',plan:'2026-11-30',
+  {id:'ds-leah-larit',first:'Leah',last:'Larit',age:'18',sport:'Field Hockey',plan:'2026-11-30',
    vald:{test_date:'2026-11-30',sl_jump_power_l:30.0,sl_jump_power_r:25.1,asy:16,asys:'L',cmj_rsimod:0.35},
    base:{date:'2026-11-30',notes:'VALD 30 Nov 2026: SL jump peak power/BM L 30.0 W/kg (65th pct) / R 25.1 W/kg (30th pct), asym 16% L; CMJ RSI-mod 0.35 m/s (47th pct).',
          updates:{sl_jump_power_l:30.0,sl_jump_power_r:25.1,asy:16,cmj_rsimod:0.35}}}
@@ -173,6 +173,66 @@ DS.hamAll=function(){
   });
   if(progs)persist();
   return days;
+};
+
+
+/* Leah Larit — Field Hockey Speed, 4 weeks, 2x/week (built Nov 30 2026) */
+DS.leahProg=function(){
+  const X=(pair,name,block,sets,reps,weight,rest)=>({pair,name,block,sets:String(sets),reps:String(reps),weight:String(weight),tempo:'',rpe:'',rest,cue:'',why:'',src:'coach'});
+  const W=[
+    {week:1,phase:'Base',ohm:'40 lb',sq:'RPE 6',sl:'3 R / 2 L',dl:'4',st:3},
+    {week:2,phase:'Build',ohm:'40 lb',sq:'RPE 7',sl:'3 R / 2 L',dl:'4',st:4},
+    {week:3,phase:'Build',ohm:'60 lb',sq:'RPE 8',sl:'3 R / 2 L',dl:'5',st:4},
+    {week:4,phase:'Retest',ohm:'40 lb',sq:'RPE 6',sl:'2 R / 2 L',dl:'4',st:3}];
+  return {programVersion:'leah-fh-nov26-v1',source:'Field Hockey Speed (4 wk, 2x/wk)',goal:'Field hockey speed — acceleration, COD/decel, right-leg force',
+    season:'Off-Season',loading:'rpe',weeks:4,primaryGoals:['Acceleration','COD + deceleration','Right SL jump power up (R < L, 16%)'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Day A',sessions:[{type:'Acceleration + Force',warmup:'',exercises:(w.week===4?[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','VALD: SL Jump + CMJ','Speed / COD',1,'3/side','BW','60 s'),
+        X('B2','10 yd Sprint — Test','Speed / COD',3,1,'BW','2 min'),
+        X('C1','OHM Constant Force Sprint 10 yd — Test','Speed / COD',2,1,w.ohm,'2 min'),
+        X('D1','Trap Bar Deadlift','Primary Strength',3,w.dl,w.sq,'2 min'),
+        X('D2','RFESS','Primary Strength',w.sl,6,'DB','60 s'),
+        X('E1','Nordic Hamstring, Band-Assisted','Accessory',2,4,'Assist as needed','60 s'),
+        X('E2','Long-Lever Hamstring Bridge Iso','Accessory',2,'30 s','BW','45 s')]:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','Falling Start 10 yd','Speed / COD',4,1,'BW','60 s'),
+        X('B2','OHM Constant Force Sprint 10 yd','Speed / COD',w.st,1,w.ohm,'90 s'),
+        X('C1','SL Hop → Stick','Plyo / Reactive',w.sl,3,'BW','45 s'),
+        X('C2','Box Drop → Stick','Plyo / Reactive',3,3,'12"','45 s'),
+        X('D1','Trap Bar Deadlift','Primary Strength',4,w.dl,w.sq,'2 min'),
+        X('D2','RFESS','Primary Strength',w.sl,6,'DB','60 s'),
+        X('E1','Nordic Hamstring, Band-Assisted','Accessory',3,4,'Assist as needed','60 s'),
+        X('E2','Long-Lever Hamstring Bridge Iso','Accessory',2,'30 s','BW','45 s'),
+        X('F1','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s')])}]},
+      {day:'Day B',sessions:[{type:'COD + Decel + Top Speed',warmup:'',exercises:(w.week===4?[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','505 — Test (L + R turn)','Speed / COD',2,'1/side','BW','2 min'),
+        X('B2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'BW','90 s'),
+        X('C1','Fly 10, 20 yd Build-In','Speed / COD',3,1,'BW','2 min'),
+        X('D1','Front Squat','Primary Strength',3,5,w.sq,'2 min'),
+        X('D2','SL RDL','Primary Strength',w.sl,6,'DB','60 s')]:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','Decel: 10 yd → 3-Step Stop','Speed / COD',4,1,'BW','60 s'),
+        X('B2','505 (L + R turn)','Speed / COD',3,'1/side','BW','90 s'),
+        X('C1','Fly 10, 20 yd Build-In','Speed / COD',w.st,1,'BW','2 min'),
+        X('D1','Lateral Bound → Stick','Plyo / Reactive',3,'3/side','BW','45 s'),
+        X('D2','Pogo','Plyo / Reactive',2,10,'BW','45 s'),
+        X('E1','Front Squat','Primary Strength',4,5,w.sq,'2 min'),
+        X('E2','SL RDL','Primary Strength',w.sl,6,'DB','60 s'),
+        X('F1','Pallof Press, Half-Kneeling','Accessory',2,'8/side','Band','45 s')])}]}
+    ]}))};
+};
+DS.loadLeahProg=function(){
+  if(lsGet('ds_leahprog_v1')==='1')return 0;
+  if(!hasS()||!S.programs||!window.CRX||!CRX.install)return -1;
+  const a=S.athletes.find(x=>x.id==='ds-leah-larit')||DS.match('Leah Larit'); if(!a)return -1;
+  if(!a.sport)a.sport='Field Hockey';
+  const st=CRX.install(a,DS.leahProg());
+  const p=S.programs[a.id]; if(p)p._llHam=DS.today();
+  lsSet('ds_leahprog_v1','1');
+  return st==='same'?0:1;
 };
 
 /* ---------- day plan ---------- */
@@ -377,6 +437,7 @@ DS.install=function(){
     let again=false, changed=false;
     try{const r=DS.seedRoster();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster',e);}
     try{const r=DS.seedRoster2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster2',e);}
+    try{const r=DS.loadLeahProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leah prog',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
