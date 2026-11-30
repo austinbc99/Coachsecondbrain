@@ -26,11 +26,12 @@
 (function(){
 'use strict';
 if(window.DS)return;
-const DS=window.DS={ver:'2.0'};
+const DS=window.DS={ver:'2.1'};
 
 /* built-in day (entered by Claude); a saved S.schedule[date] wins over it */
 DS.DAYS={
   '2026-11-30':[
+    {t:'12:00',who:['Leah Larit'],note:'VALD today: SL jump power L 30.0 / R 25.1 W/kg (16% L-dominant, R 30th pct). CMJ RSI-mod 0.35 (47th pct).'},
     {t:'12:30',who:['Chase Powers'],note:'CMJ + single-leg jump check first. Last retest Aug 3 (31% R-dominant SL asym). Back since Oct 27, no retest since.'},
     {t:'2:45',who:['Ludlowe Lax'],note:'Monday = squat day. About session 17 of 20. Lock 10y / top speed / 5-10-5 / T-drill retests for the last 2-3 sessions before break.'},
     {t:'3:45',who:['Scarlet','Avery J'],note:''},
@@ -47,6 +48,13 @@ DS.NEW_ROSTER=[
   {id:'ds-jeremy-m',first:'Jeremy',last:'M.'},
   {id:'ds-denise',first:'Denise',last:''},
   {id:'ds-ludlowe-lax',first:'Ludlowe',last:'Lax',sport:'Lacrosse',notes:'Team (Ludlowe girls lacrosse).'}
+];
+/* added later: own flag so devices that already ran the first roster still get them */
+DS.NEW_ROSTER2=[
+  {id:'ds-leah-larit',first:'Leah',last:'Larit',age:'18',plan:'2026-11-30',
+   vald:{test_date:'2026-11-30',sl_jump_power_l:30.0,sl_jump_power_r:25.1,asy:16,asys:'L',cmj_rsimod:0.35},
+   base:{date:'2026-11-30',notes:'VALD 30 Nov 2026: SL jump peak power/BM L 30.0 W/kg (65th pct) / R 25.1 W/kg (30th pct), asym 16% L; CMJ RSI-mod 0.35 m/s (47th pct).',
+         updates:{sl_jump_power_l:30.0,sl_jump_power_r:25.1,asy:16,cmj_rsimod:0.35}}}
 ];
 DS.LL_EX={name:'Long-Lever Hamstring Bridge Iso',block:'Accessory',sets:'2',reps:'30 s',weight:'BW',tempo:'',rpe:'',rest:'45 s',cue:'',why:'',src:'coach'};
 DS.LL_RE=/\brdl\b|romanian|good ?morning|stiff[- ]?leg|long[- ]?(length|lever)[^,]*(hamstring|bridge)|hamstring[^,]*long[- ]?(length|lever)/i;
@@ -106,6 +114,24 @@ DS.seedRoster=function(){
     n++;
   });
   lsSet('ds_roster_v1','1');
+  if(n){persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}}
+  return n;
+};
+DS.seedRoster2=function(){
+  if(lsGet('ds_roster_v2')==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length)return -1;
+  let n=0;
+  DS.NEW_ROSTER2.forEach(r=>{
+    let a=S.athletes.find(x=>x.id===r.id)||DS.match(r.first+' '+r.last);
+    if(!a){if(DS.deleted(r.id))return;
+      a={id:r.id,created:DS.today(),first:r.first,last:r.last,sport:r.sport||'',position:'',age:r.age||'',status:'Active',notes:'',vald:Object.assign({},r.vald)};
+      S.athletes.push(a);n++;}
+    else{if(!a.vald)a.vald={};Object.keys(r.vald).forEach(k=>{if(a.vald[k]==null||a.vald[k]==='')a.vald[k]=r.vald[k];});}
+    if(!S.sessions[a.id])S.sessions[a.id]=[];
+    if(r.base&&!S.sessions[a.id].some(s=>s.date===r.base.date&&/^VALD/.test(s.notes||''))){S.sessions[a.id].push(JSON.parse(JSON.stringify(r.base)));n++;}
+    if(r.plan&&r.plan===DS.today()&&window.TD&&TD.plan){const p=TD.plan();if((p.ids||[]).length&&!(p.ids||[]).includes(a.id)){TD.setPlan((p.ids||[]).concat(a.id),p.gids||[]);n++;}}
+  });
+  lsSet('ds_roster_v2','1');
   if(n){persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}}
   return n;
 };
@@ -350,6 +376,7 @@ DS.install=function(){
   const work=()=>{
     let again=false, changed=false;
     try{const r=DS.seedRoster();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster',e);}
+    try{const r=DS.seedRoster2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster2',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
