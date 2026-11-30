@@ -305,6 +305,31 @@ DS.chaseVald=function(){
 };
 
 /* ---------- day plan ---------- */
+/* Nov 30: the whole group is in at 5:45. Today's who's-in plan was set before the group fix,
+   so add all five (and the group) to it, and fix a saved copy of today's schedule if there is one. */
+DS.GRP5=['Mia','Alexa Van Aken','Liv DiBlasi','Adrianna Loschiavo','Alexa Loschiavo'];
+DS.groupToday=function(){
+  const date='2026-11-30',key='ds_grp5_'+date;
+  if(DS.today()!==date||lsGet(key)==='1')return 0;
+  if(!hasS()||!window.TD||!TD.plan||!TD.setPlan)return -1;
+  const as=DS.GRP5.map(n=>DS.match(n));
+  if(as.some(a=>!a))return -1;                       // group fix not applied yet: try again
+  const ids=as.map(a=>a.id);
+  const g=groups().find(x=>ids.every(id=>(x.athIds||[]).includes(id)));
+  let n=0;
+  const sv=S.schedule&&S.schedule[date];
+  if(sv&&Array.isArray(sv.slots)){
+    const sl=sv.slots.find(x=>/^5:45/.test(x.t||'')&&(x.who||[]).some(w=>/^(mia|alexa)\b/i.test(w)));
+    if(sl){sl.who=DS.GRP5.slice();n++;}else{sv.slots.push({t:'5:45',who:DS.GRP5.slice(),note:'Group.'});n++;}
+  }
+  const cur=TD.plan(date)||{};
+  const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+  ids.forEach(id=>{if(!pi.includes(id)){pi.push(id);n++;}});
+  if(g&&!pg.includes(g.id)){pg.push(g.id);n++;}
+  if(n){TD.setPlan(pi,pg,date);persist();}
+  lsSet(key,'1');
+  return n;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -610,6 +635,7 @@ DS.install=function(){
     try{const r=DS.loadChaseProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase prog',e);}
     try{const r=DS.chaseVald();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase vald',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
+    try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
     if(again&&++n<20)setTimeout(work,3000);
