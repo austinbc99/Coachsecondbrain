@@ -1,28 +1,38 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   COACH OS — DAY SCHEDULE  v1.0
+   COACH OS — DAILY SCHEDULE · LONG-LENGTH HAMSTRING · GAME-SPEED TEST  v2.0
    Coach Austin C., ATC · Head Coach, FitClub CT
 
    LOAD ORDER: after today-dropin.js.
 
-   WHAT IT DOES
-   1. DS.DAYS holds a dated schedule: time slots, who is booked, and a
-      short prep note per slot.
-   2. On that date the Today page shows a SCHEDULE strip above the cards.
-      Names that match the roster show in full; names not on the roster
-      are marked "not on roster".
-   3. Once per device per date, if nobody is picked for that day yet, the
-      matched athletes (and any group that holds a booked pair) are put
-      into S.dayPlan, so their cards appear. Edit who's in still works.
+   1. SCHEDULE (every day)
+      Today page → "Add today's schedule": upload the booking-app screenshot
+      (read with the app's Claude key) or paste lines like "12:30 Chase Powers".
+      Saved to S.schedule[date] = {id,date,slots:[{t,who:[...],note}]} and
+      synced. The strip shows each slot; names not on the roster get an
+      "Add" button. Once per device per date, if nobody is picked yet, the
+      booked athletes are put into S.dayPlan so their cards appear.
+   2. ROSTER: Scarlet, Avery J., Lucy, Jeremy M., Denise and Ludlowe Lax are
+      added once (fixed ids, so two devices never make duplicates).
+   3. LONG-LENGTH HAMSTRING in every program: each strength day (a day with
+      a Primary Strength exercise) that has no RDL / long-length / long-lever
+      hamstring exercise gets "Long-Lever Hamstring Bridge Iso 2 x 30 s, BW,
+      45 s rest" appended at the end of that session (appending keeps every
+      logged actual on its exercise). Days already logged are left alone.
+      Each program is processed once (p._llHam), so new programs get it too
+      and a removed exercise does not come back.
+   4. GAME-SPEED TEST on every Today card: 505 L, 505 R, 10y sprint-to-stop.
+      Logged to S.sessions[id] (updates t505L, t505R, decel10) and a.vald.
    ═══════════════════════════════════════════════════════════════════════ */
 (function(){
 'use strict';
 if(window.DS)return;
-const DS=window.DS={ver:'1.0'};
+const DS=window.DS={ver:'2.0'};
 
+/* built-in day (entered by Claude); a saved S.schedule[date] wins over it */
 DS.DAYS={
   '2026-11-30':[
     {t:'12:30',who:['Chase Powers'],note:'CMJ + single-leg jump check first. Last retest Aug 3 (31% R-dominant SL asym). Back since Oct 27, no retest since.'},
-    {t:'2:45',who:['Ludlowe'],team:true,note:'Monday = squat day. About session 17 of 20. Lock 10y / top speed / 5-10-5 / T-drill retests for the last 2-3 sessions before break.'},
+    {t:'2:45',who:['Ludlowe Lax'],note:'Monday = squat day. About session 17 of 20. Lock 10y / top speed / 5-10-5 / T-drill retests for the last 2-3 sessions before break.'},
     {t:'3:45',who:['Scarlet','Avery J'],note:''},
     {t:'5:00',who:['Lucy','Jeremy M'],note:''},
     {t:'5:45',who:['Mia','Alexa'],note:'One OHM Constant Force rep at 40 lb vs Nov 18. Mia: stays low in acceleration.'},
@@ -30,71 +40,283 @@ DS.DAYS={
     {t:'6:45',who:['Taryn Czick'],note:'Last front squat 100 x5 @ 4-3-0. If OVR is ready: 3-4 rising singles, log bar speed each = front squat baseline.'}
   ]
 };
+DS.NEW_ROSTER=[
+  {id:'ds-scarlet',first:'Scarlet',last:''},
+  {id:'ds-avery-j',first:'Avery',last:'J.'},
+  {id:'ds-lucy',first:'Lucy',last:''},
+  {id:'ds-jeremy-m',first:'Jeremy',last:'M.'},
+  {id:'ds-denise',first:'Denise',last:''},
+  {id:'ds-ludlowe-lax',first:'Ludlowe',last:'Lax',sport:'Lacrosse',notes:'Team (Ludlowe girls lacrosse).'}
+];
+DS.LL_EX={name:'Long-Lever Hamstring Bridge Iso',block:'Accessory',sets:'2',reps:'30 s',weight:'BW',tempo:'',rpe:'',rest:'45 s',cue:'',why:'',src:'coach'};
+DS.LL_RE=/\brdl\b|romanian|good ?morning|stiff[- ]?leg|long[- ]?(length|lever)[^,]*(hamstring|bridge)|hamstring[^,]*long[- ]?(length|lever)/i;
 
 const h=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const q=v=>"'"+String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";
 const hasS=()=>typeof S!=='undefined'&&S;
 const athletes=()=>(hasS()&&Array.isArray(S.athletes))?S.athletes:[];
 const groups=()=>(hasS()&&Array.isArray(S.groups))?S.groups:[];
 const low=s=>String(s||'').trim().toLowerCase();
+const persist=()=>{try{if(typeof save==='function')save();}catch(e){console.warn('[DS] save',e);}};
+const toastMsg=m=>{try{if(typeof toast==='function')toast(m);}catch(e){}};
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const fullName=a=>((a.first||'')+' '+(a.last||'')).trim();
 
+/* ---------- names ---------- */
 /* "Chase Powers" -> first+last; "Avery J" -> first + last initial; "Mia" -> first only.
    Returns the athlete only when exactly one matches. */
 DS.match=function(name){
-  const parts=low(name).split(/\s+/).filter(Boolean);
+  const parts=low(name).replace(/[.,]/g,'').split(/\s+/).filter(Boolean);
   if(!parts.length)return null;
-  const [f,l]=[parts[0],parts.slice(1).join(' ')];
-  const hits=athletes().filter(a=>low(a.first)===f&&(!l||low(a.last).startsWith(l.replace(/\.$/,''))));
-  return hits.length===1?hits[0]:null;
+  const f=parts[0], l=parts.slice(1).join(' ');
+  const hits=athletes().filter(a=>low(a.first)===f&&(!l||low(a.last).replace(/\./g,'').startsWith(l)));
+  if(hits.length===1)return hits[0];
+  if(!l){const ex=hits.filter(a=>!low(a.last));if(ex.length===1)return ex[0];}
+  return null;
 };
 DS.today=function(){return window.TD&&TD.localDate?TD.localDate():new Date().toISOString().slice(0,10);};
-DS.slots=function(date){return DS.DAYS[date||DS.today()]||null;};
-
+DS.slots=function(date){
+  date=date||DS.today();
+  const s=hasS()&&S.schedule&&S.schedule[date];
+  if(s&&Array.isArray(s.slots))return s.slots;
+  return DS.DAYS[date]||null;
+};
 DS.resolve=function(slot){
-  return slot.who.map(n=>{
-    if(slot.team){const g=groups().find(x=>low(x.name).includes(low(n)));return {name:n,g,team:true};}
-    const a=DS.match(n);return {name:a?((a.first||'')+' '+(a.last||'')).trim():n,a};
-  });
+  return (slot.who||[]).map(n=>{const a=DS.match(n);return {raw:n,name:a?fullName(a):n,a};});
 };
 
-/* fill S.dayPlan once per device per date, only if the day is still empty */
+/* ---------- sync kinds ---------- */
+DS.installSync=function(){
+  const SY=window.RX&&RX.sync;
+  if(SY&&Array.isArray(SY.KINDS)&&!SY.KINDS.some(k=>k.k==='schedule'))SY.KINDS.push({k:'schedule',shape:'map'});
+};
+
+/* ---------- roster ---------- */
+DS.deleted=function(id){try{return JSON.stringify((S.meta&&S.meta.del)||{}).includes(id);}catch(e){return false;}};
+DS.seedRoster=function(){
+  if(lsGet('ds_roster_v1')==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length)return -1;   // roster not loaded yet
+  let n=0;
+  DS.NEW_ROSTER.forEach(r=>{
+    if(S.athletes.some(a=>a.id===r.id)||DS.deleted(r.id))return;
+    const nm=low(r.first+' '+r.last).replace(/\./g,'');
+    if(S.athletes.some(a=>low(fullName(a)).replace(/\./g,'')===nm))return;
+    S.athletes.push({id:r.id,created:DS.today(),first:r.first,last:r.last,sport:r.sport||'',position:'',age:'',status:'Active',notes:r.notes||'',vald:{}});
+    n++;
+  });
+  lsSet('ds_roster_v1','1');
+  if(n){persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}}
+  return n;
+};
+
+/* ---------- long-length hamstring ---------- */
+DS.nextPair=function(sess){
+  let max=64;
+  (sess.exercises||[]).forEach(ex=>{const m=/^([A-Z])/.exec(String(ex&&ex.pair||''));if(m)max=Math.max(max,m[1].charCodeAt(0));});
+  return String.fromCharCode(Math.min(max+1,90))+'1';
+};
+DS.addLongLength=function(p){
+  if(!p||p._llHam||!Array.isArray(p.weeks_data))return 0;
+  const logged=new Set((p.sessionLog||[]).map(e=>e.week+'|'+e.day));
+  let n=0;
+  p.weeks_data.forEach(w=>{
+    if(p.done&&p.done['wk'+w.week]===true)return;
+    (w.days||[]).forEach(d=>{
+      if(logged.has(w.week+'|'+d.day))return;
+      const sessions=d.sessions||[];
+      const all=[];sessions.forEach(s=>(s.exercises||[]).forEach(ex=>ex&&all.push(ex)));
+      const strengthSess=sessions.find(s=>(s.exercises||[]).some(ex=>ex&&ex.block==='Primary Strength'));
+      if(!strengthSess)return;
+      if(all.some(ex=>DS.LL_RE.test(ex.name||'')))return;
+      const ex=Object.assign({},DS.LL_EX,{pair:DS.nextPair(strengthSess)});
+      if(!Array.isArray(strengthSess.exercises))strengthSess.exercises=[];
+      strengthSess.exercises.push(ex);
+      n++;
+    });
+  });
+  p._llHam=DS.today();
+  return n;
+};
+DS.hamAll=function(){
+  if(!hasS()||!S.programs||!Object.keys(S.programs).length)return -1;
+  let progs=0,days=0;
+  Object.keys(S.programs).forEach(id=>{
+    const p=S.programs[id]; if(!p||p._llHam)return;
+    const n=DS.addLongLength(p); progs++; days+=n;
+  });
+  if(progs)persist();
+  return days;
+};
+
+/* ---------- day plan ---------- */
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
   const key='ds_plan_'+date;
-  try{if(localStorage.getItem(key)==='1')return false;}catch(e){}
+  if(lsGet(key)==='1')return false;
   const cur=TD.plan(date);
-  if((cur.ids&&cur.ids.length)||(cur.gids&&cur.gids.length)){try{localStorage.setItem(key,'1');}catch(e){}return false;}
+  if((cur.ids&&cur.ids.length)||(cur.gids&&cur.gids.length)){lsSet(key,'1');return false;}
   const ids=[],gids=[];
   slots.forEach(s=>{
-    const r=DS.resolve(s);
-    r.forEach(x=>{if(x.a)ids.push(x.a.id);if(x.g){gids.push(x.g.id);(x.g.athIds||[]).forEach(id=>ids.push(id));}});
-    const m=r.filter(x=>x.a).map(x=>x.a.id);
+    const m=DS.resolve(s).filter(x=>x.a).map(x=>x.a.id);
+    m.forEach(id=>ids.push(id));
     if(m.length>1){const g=groups().find(g=>m.every(id=>(g.athIds||[]).includes(id)));if(g)gids.push(g.id);}
   });
-  if(!ids.length)return false;   // roster not loaded yet: try again later
+  if(!ids.length)return false;
   TD.setPlan(ids,gids,date);
-  try{localStorage.setItem(key,'1');}catch(e){}
+  lsSet(key,'1');
   return true;
 };
 
+/* ---------- schedule input ---------- */
+DS.parseText=function(txt){
+  const out=[];
+  String(txt||'').split(/\n+/).forEach(line=>{
+    line=line.trim(); if(!line)return;
+    const m=/^(\d{1,2}(?::\d{2})?\s*(?:a|p|am|pm)?)\s*[-–:]?\s*(.+)$/i.exec(line);
+    if(!m)return;
+    let who=m[2], note='';
+    const ni=who.indexOf('|'); if(ni>=0){note=who.slice(ni+1).trim();who=who.slice(0,ni);}
+    out.push({t:m[1].replace(/\s+/g,'').replace(/(a|p)m?$/i,''),who:who.split(/\s*(?:\/|&|,|\band\b)\s*/i).map(s=>s.trim()).filter(Boolean),note});
+  });
+  return out;
+};
+DS.toText=function(slots){return (slots||[]).map(s=>s.t+' '+(s.who||[]).join(' / ')+(s.note?' | '+s.note:'')).join('\n');};
+DS.saveSlots=function(slots,date){
+  date=date||DS.today();
+  if(!S.schedule||typeof S.schedule!=='object')S.schedule={};
+  S.schedule[date]={id:date,date,slots};
+  const keys=Object.keys(S.schedule).sort();
+  if(keys.length>60)keys.slice(0,keys.length-60).forEach(k=>{delete S.schedule[k];});
+  try{localStorage.removeItem('ds_plan_'+date);}catch(e){}
+  persist();
+};
+DS.openEdit=function(){
+  DS.closeEdit();
+  const cur=DS.slots();
+  const ov=document.createElement('div');ov.id='ds-edit';ov.className='ds-ov';
+  ov.innerHTML='<div class="ds-box"><h3>Today\'s schedule</h3>'
+    +'<label class="ds-btn ds-wide">Upload schedule screenshot<input type="file" accept="image/*" style="display:none" onchange="DS.fromImage(this)"></label>'
+    +'<div class="ds-hint" id="ds-msg">Or type one booking per line: <b>12:30 Chase Powers</b> · <b>5:45 Mia / Alexa</b> · add a note after <b>|</b></div>'
+    +'<textarea id="ds-txt" class="ds-ta" rows="9" placeholder="12:30 Chase Powers&#10;2:45 Ludlowe Lax&#10;6:45 Taryn Czick | front squat baseline">'+h(DS.toText(cur))+'</textarea>'
+    +'<div class="ds-acts"><button class="ds-btn" onclick="DS.closeEdit()">Cancel</button><button class="ds-btn go" onclick="DS.saveEdit()">Save</button></div></div>';
+  document.body.appendChild(ov);
+};
+DS.closeEdit=function(){const o=document.getElementById('ds-edit');if(o)o.remove();};
+DS.saveEdit=function(){
+  const t=document.getElementById('ds-txt'); if(!t)return;
+  const slots=DS.parseText(t.value);
+  DS.saveSlots(slots);DS.closeEdit();DS.autoPlan();
+  if(window.TD&&TD.render)TD.render();
+  toastMsg(slots.length+' bookings saved');
+};
+DS.col=function(){return lsGet('ds_col')||'';};
+DS.fromImage=async function(inp){
+  const f=inp.files&&inp.files[0]; if(!f)return;
+  const msg=document.getElementById('ds-msg');
+  const say=m=>{if(msg)msg.innerHTML=m;};
+  if(typeof apiFetch!=='function'){say('Screenshot reading needs the Claude key (Settings). Type the bookings instead.');return;}
+  say('Reading screenshot…');
+  try{
+    const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f);});
+    const prompt='This is a staff booking calendar for one day. Columns are staff members, left to right. '
+      +'Return ONLY JSON: {"columns":[{"col":1,"bookings":[{"t":"12:30","who":["Chase Powers"]}]}]}. '
+      +'One entry per booking block, start time only (12-hour, no am/pm), names as written; a block with several names separated by "/" or listed together = several names. '
+      +'Skip classes with a capacity like "0/25" and blocks with no person name. Do not guess cut-off letters; keep the visible text.';
+    const r=await apiFetch({max_tokens:1500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:f.type||'image/png',data:b64}},{type:'text',text:prompt}]}]});
+    const j=await r.json();
+    const txt=(j.content||[]).map(c=>c.text||'').join('');
+    const data=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+    const cols=(data.columns||[]).filter(c=>(c.bookings||[]).length);
+    if(!cols.length){say('No bookings found. Type them instead.');return;}
+    DS._cols=cols;
+    say('Which column is yours? '+cols.map(c=>'<button class="ds-btn sm" onclick="DS.pickCol('+c.col+')">'+h((c.bookings[0].who||[]).join(' / ')||('Col '+c.col))+' …</button>').join(' '));
+    const pref=DS.col(); if(pref&&cols.some(c=>String(c.col)===pref))DS.pickCol(+pref);
+  }catch(e){console.warn('[DS] image',e);say('Could not read that screenshot. Type the bookings instead.');}
+};
+DS.pickCol=function(n){
+  const c=(DS._cols||[]).find(x=>x.col===n); if(!c)return;
+  lsSet('ds_col',String(n));
+  const t=document.getElementById('ds-txt');
+  if(t)t.value=DS.toText(c.bookings.map(b=>({t:b.t,who:b.who||[],note:''})));
+  const msg=document.getElementById('ds-msg');if(msg)msg.innerHTML='Check the names, then Save.';
+};
+DS.addAth=function(name){
+  const parts=String(name).trim().split(/\s+/);
+  const a={id:(typeof uid==='function'?uid():'ds'+Date.now().toString(36)),created:DS.today(),first:parts[0],last:parts.slice(1).join(' '),sport:'',position:'',age:'',status:'Active',notes:'',vald:{}};
+  S.athletes.push(a);
+  const p=TD.plan();TD.setPlan((p.ids||[]).concat(a.id),p.gids||[]);
+  persist();TD.render();toastMsg('Added: '+fullName(a));
+};
+
+/* ---------- game-speed test ---------- */
+DS.testHtml=function(u){
+  return '<div class="td-panel ds-test"><h4>Game-speed test</h4>'+u.ids.map(id=>{
+    const a=athletes().find(x=>x.id===id); if(!a)return '';
+    const v=a.vald||{};
+    const inp=(k,ph)=>'<input class="td-in" inputmode="decimal" data-k="'+k+'" placeholder="'+ph+'" value="">';
+    return '<div data-gs="'+h(id)+'"><div class="ds-gs-name">'+h(a.first)
+      +((v.t505L||v.t505R||v.decel10)?'<span class="ds-off">last: 505 L '+(v.t505L||'–')+' / R '+(v.t505R||'–')+' · stop '+(v.decel10||'–')+'</span>':'')+'</div>'
+      +'<div class="ds-gs-row">'+inp('t505L','505 L (s)')+inp('t505R','505 R (s)')+inp('decel10','10y stop (s)')+'</div></div>';
+  }).join('')+'<button class="td-btn go" onclick="DS.saveTest('+q(u.key)+')">Save test</button></div>';
+};
+DS.saveTest=function(k){
+  const box=document.querySelector('[data-unit="'+k.replace(/"/g,'\\"')+'"] .ds-test'); if(!box)return;
+  const date=DS.today(); let n=0; const lines=[];
+  box.querySelectorAll('[data-gs]').forEach(row=>{
+    const id=row.dataset.gs, a=athletes().find(x=>x.id===id); if(!a)return;
+    const u={};
+    row.querySelectorAll('input[data-k]').forEach(i=>{const v=parseFloat(i.value);if(!isNaN(v)&&v>0)u[i.dataset.k]=v;});
+    if(!Object.keys(u).length)return;
+    if(!a.vald)a.vald={};
+    Object.assign(a.vald,u);
+    let note='Game-speed test: '+['t505L','t505R','decel10'].filter(x=>u[x]!=null).map(x=>({t505L:'505 L',t505R:'505 R',decel10:'10y stop'})[x]+' '+u[x]+' s').join(', ');
+    if(u.t505L&&u.t505R){const asym=Math.abs(u.t505L-u.t505R)/Math.min(u.t505L,u.t505R)*100;u.asy505=Math.round(asym*10)/10;note+=' · 505 asym '+u.asy505+'% ('+(u.t505L>u.t505R?'L':'R')+' slower)';}
+    if(!S.sessions[id])S.sessions[id]=[];
+    S.sessions[id].push({date,notes:note,updates:u});
+    lines.push(a.first);n++;
+  });
+  if(!n){toastMsg('Enter at least one time');return;}
+  persist();DS.open_test[k]=false;TD.render();toastMsg('Test saved: '+lines.join(', '));
+};
+DS.open_test={};
+DS.toggleTest=function(k){DS.open_test[k]=!DS.open_test[k];TD.render();};
+
+/* ---------- UI ---------- */
 DS.CSS=`
 .ds-wrap{margin:4px 0 18px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:14px;overflow:hidden}
-.ds-hd{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font:600 11px var(--mono,monospace);letter-spacing:1.5px;color:var(--text2,#9aa3b2);cursor:pointer}
+.ds-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font:600 11px var(--mono,monospace);letter-spacing:1.5px;color:var(--text2,#9aa3b2)}
+.ds-hd button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:4px 0}
 .ds-row{display:grid;grid-template-columns:58px 1fr;gap:10px;padding:10px 14px;border-top:1px solid var(--border,rgba(255,255,255,.08))}
 .ds-t{font:600 13px var(--mono,monospace);color:var(--text,#e8ecf2)}
 .ds-who{font-weight:600;color:var(--text,#e8ecf2);font-size:15px}
-.ds-off{color:var(--text2,#9aa3b2);font-weight:500;font-size:12px;margin-left:4px}
+.ds-off{color:var(--text2,#9aa3b2);font-weight:500;font-size:12px;margin-left:6px}
+.ds-add{margin-left:6px;font-size:11px;padding:2px 8px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,.2));background:none;color:var(--accent,#5aa2ff);cursor:pointer}
 .ds-note{color:var(--text2,#9aa3b2);font-size:13px;line-height:1.4;margin-top:3px}
+.ds-none{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin:4px 0 18px;border:1px dashed var(--border,rgba(255,255,255,.18));border-radius:14px;color:var(--text2,#9aa3b2);font-size:14px}
+.ds-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.ds-box{width:100%;max-width:520px;background:var(--bg2,#0f1b33);border:1px solid var(--border,rgba(255,255,255,.15));border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;color:var(--text,#e8ecf2)}
+.ds-box h3{margin:0;font-size:18px}
+.ds-hint{font-size:13px;color:var(--text2,#9aa3b2);line-height:1.5}
+.ds-ta{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);color:inherit;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:10px;padding:10px;font:14px/1.5 var(--mono,monospace)}
+.ds-acts{display:flex;gap:10px;justify-content:flex-end}
+.ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.2));background:none;color:inherit;font-weight:600;cursor:pointer}
+.ds-btn.go{background:var(--accent,#3b82f6);border-color:transparent;color:#fff}
+.ds-btn.sm{min-height:30px;padding:0 10px;font-size:12px;margin:4px 4px 0 0}
+.ds-wide{width:100%;box-sizing:border-box}
+.ds-gs-name{font-weight:600;margin:6px 0}
+.ds-gs-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 `;
-DS.open=true;
-try{DS.open=localStorage.getItem('ds_open')!=='0';}catch(e){}
-DS.toggle=function(){DS.open=!DS.open;try{localStorage.setItem('ds_open',DS.open?'1':'0');}catch(e){}DS.paint();};
+DS.open=lsGet('ds_open')!=='0';
+DS.toggle=function(){DS.open=!DS.open;lsSet('ds_open',DS.open?'1':'0');DS.paint();};
 
 DS.html=function(){
-  const slots=DS.slots(); if(!slots)return '';
-  let out='<section class="ds-wrap" id="ds-sched" aria-label="Schedule"><div class="ds-hd" onclick="DS.toggle()"><span>SCHEDULE · '+slots.length+' SLOTS</span><span>'+(DS.open?'HIDE':'SHOW')+'</span></div>';
+  const slots=DS.slots();
+  if(!slots||!slots.length)return '<div class="ds-none" id="ds-sched"><span>No schedule for today</span><button class="td-btn go" style="flex:none;padding:0 16px" onclick="DS.openEdit()">Add today\'s schedule</button></div>';
+  let out='<section class="ds-wrap" id="ds-sched" aria-label="Schedule"><div class="ds-hd"><button onclick="DS.toggle()">SCHEDULE · '+slots.length+' BOOKINGS · '+(DS.open?'HIDE':'SHOW')+'</button><button onclick="DS.openEdit()">EDIT</button></div>';
   if(DS.open)out+=slots.map(s=>{
-    const who=DS.resolve(s).map(x=>h(x.name)+((x.team&&!x.g)?'<span class="ds-off">team</span>':(!x.team&&!x.a)?'<span class="ds-off">not on roster</span>':'')).join(' / ');
+    const who=DS.resolve(s).map(x=>h(x.name)+(x.a?'':'<button class="ds-add" onclick="DS.addAth('+q(x.raw)+')">Add</button>')).join(' / ');
     return '<div class="ds-row"><div class="ds-t">'+h(s.t)+'</div><div><div class="ds-who">'+who+'</div>'+(s.note?'<div class="ds-note">'+h(s.note)+'</div>':'')+'</div></div>';
   }).join('');
   return out+'</section>';
@@ -102,23 +324,40 @@ DS.html=function(){
 DS.paint=function(){
   const pg=document.getElementById('pg-today'); if(!pg)return;
   const old=document.getElementById('ds-sched'); if(old)old.remove();
-  const html=DS.html(); if(!html)return;
   const head=pg.querySelector('.td-head');
-  if(head)head.insertAdjacentHTML('afterend',html);
+  if(head)head.insertAdjacentHTML('afterend',DS.html());
 };
 
 DS.install=function(){
-  if(!window.TD||!TD.render||!document.getElementById('pages'))return false;
+  if(!window.TD||!TD.render||!TD.cardHtml||!document.getElementById('pages'))return false;
+  DS.installSync();
   if(!document.getElementById('ds-css')){const st=document.createElement('style');st.id='ds-css';st.textContent=DS.CSS;document.head.appendChild(st);}
+  const _card=TD.cardHtml;
+  TD.cardHtml=function(u){
+    let html=_card.apply(this,arguments);
+    try{
+      const btn='<div class="td-acts"><button class="td-btn'+(DS.open_test[u.key]?' on':'')+'" onclick="DS.toggleTest('+q(u.key)+')">Game-speed test</button></div>'
+        +(DS.open_test[u.key]?DS.testHtml(u):'');
+      html=html.replace(/<\/article>$/,btn+'</article>');
+    }catch(e){console.warn('[DS] card',e);}
+    return html;
+  };
   const _r=TD.render;
   TD.render=function(){const r=_r.apply(this,arguments);try{DS.paint();}catch(e){console.warn('[DS]',e);}return r;};
   if(typeof pageInits==='object'&&pageInits)pageInits.today=TD.render;
-  // roster may arrive from cloud sync after boot: retry the plan fill for a minute
-  let n=0;const tryPlan=()=>{let did=false;try{did=DS.autoPlan();}catch(e){console.warn('[DS]',e);}
-    if(did){if(!S.page||S.page==='today'||S.page==='dash')TD.render();}else if(++n<20)setTimeout(tryPlan,3000);};
-  tryPlan();
+  // the roster and programs can arrive from cloud sync after boot: keep trying for a minute
+  let n=0;
+  const work=()=>{
+    let again=false, changed=false;
+    try{const r=DS.seedRoster();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster',e);}
+    try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
+    try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
+    if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
+    if(again&&++n<20)setTimeout(work,3000);
+  };
+  setTimeout(work,8000);   // after the device-merge pull and the program seed (6.5 s)
   if(document.getElementById('pg-today'))DS.paint();
-  console.log('%c[DS] Day schedule v'+DS.ver,'color:#e13b31');
+  console.log('%c[DS] Schedule + long-length hamstring + game-speed test v'+DS.ver,'color:#e13b31');
   return true;
 };
 const boot=()=>{if(!DS.install())setTimeout(boot,400);};
