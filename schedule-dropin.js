@@ -419,6 +419,105 @@ DS.saveTest=function(k){
 DS.open_test={};
 DS.toggleTest=function(k){DS.open_test[k]=!DS.open_test[k];TD.render();};
 
+
+/* ---------- paper sheet: type as well as write ---------- */
+/* "Type" in the sheet toolbar switches the Pencil layer off so the sheet's
+   cells, the RPE/minutes boxes and NOTES take typed text (Apple Pencil
+   Scribble also turns handwriting into text in these boxes). Ink stays
+   visible. Text is saved on the sheet record (S.ink[id].text) and, on
+   Finish, written into each athlete's session notes. Boxes sit on top of
+   the cells (absolute), so the paper layout and existing ink never move. */
+DS.TYPE_CSS=`
+#td-paper td.ps-lane,#td-paper .ps-frow>div,#td-paper .ps-notes>div{position:relative}
+#td-paper .ds-ti{position:absolute!important;inset:2px;width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;min-height:0!important;margin:0!important;box-sizing:border-box;border:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;background:transparent!important;color:#1f5fae!important;-webkit-text-fill-color:#1f5fae;font:600 15px/1.3 'DM Mono',var(--mono),monospace!important;padding:4px 6px!important;outline:none!important;resize:none;z-index:1;border-radius:4px!important;caret-color:#1f5fae}
+#td-paper .ps-frow .ds-ti{padding-top:18px!important}
+#td-paper .ps-notes .ds-ti{line-height:44px!important;padding:0 6px!important;font-size:16px!important}
+#td-paper.ds-typing .ds-ti{background:rgba(31,95,174,.06)!important}
+#td-paper.ds-typing .ds-ti:focus{background:rgba(31,95,174,.15)!important}
+#td-paper.ds-typing canvas{pointer-events:none}
+`;
+DS.typeKeyOf=function(el){return el.dataset.dk;};
+DS.decorateSheet=function(){
+  const ov=document.getElementById('td-paper'); if(!ov||!TD.ink||!TD.ink.rec)return;
+  const rec=TD.ink.rec; if(!rec.text||typeof rec.text!=='object')rec.text={};
+  const mk=(host,key,multi)=>{
+    if(!host||host.querySelector('.ds-ti'))return;
+    const el=document.createElement(multi?'textarea':'input');
+    el.className='ds-ti';el.dataset.dk=key;el.value=rec.text[key]||'';
+    if(!multi){el.type='text';el.setAttribute('enterkeyhint','next');}
+    el.setAttribute('aria-label',key);el.tabIndex=ov.classList.contains('ds-typing')?0:-1;
+    el.addEventListener('input',()=>{const v=el.value;if(v)rec.text[key]=v;else delete rec.text[key];TD.ink.dirty=true;TD.queueSave();});
+    host.appendChild(el);
+  };
+  ov.querySelectorAll('.ps-in tbody tr').forEach(tr=>{
+    if(tr.classList.contains('ps-blk'))return;
+    const code=(tr.querySelector('.ps-code')||{}).textContent||'';
+    tr.querySelectorAll('td.ps-lane').forEach((td,i)=>mk(td,'r|'+code+'|'+i));
+  });
+  ov.querySelectorAll('.ps-foot .ps-frow').forEach((fr,ri)=>fr.querySelectorAll(':scope>div').forEach((d,i)=>mk(d,'f|'+ri+'|'+i)));
+  mk(ov.querySelector('.ps-notes>div'),'notes',true);
+  const bar=ov.querySelector('.pp-tools');
+  if(bar&&!bar.querySelector('[data-act="type"]')){
+    const b=document.createElement('button');b.dataset.act='type';b.textContent='Type';b.setAttribute('aria-pressed','false');
+    b.onclick=()=>DS.setTyping(!ov.classList.contains('ds-typing'));
+    const fin=bar.querySelector('.pp-fin');bar.insertBefore(b,fin||null);
+  }
+  DS.setTyping(lsGet('ds_typing')==='1',true);
+};
+DS.setTyping=function(on,quiet){
+  const ov=document.getElementById('td-paper'); if(!ov)return;
+  ov.classList.toggle('ds-typing',!!on);
+  ov.querySelectorAll('.ds-ti').forEach(el=>el.tabIndex=on?0:-1);
+  const b=ov.querySelector('[data-act="type"]');
+  if(b){b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'Type ✓':'Type';}
+  if(on){ov.querySelectorAll('.pp-tools [data-tool]').forEach(x=>x.classList.remove('on'));}
+  else{try{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();}catch(e){}}
+  lsSet('ds_typing',on?'1':'0');
+  if(!quiet&&on){const first=ov.querySelector('.ds-ti');if(first&&!ov.querySelector('.ds-ti:focus'))try{first.focus({preventScroll:true});}catch(e){}}
+};
+/* typed text → one session note per athlete on Finish */
+DS.typedNotes=function(){
+  const ov=document.getElementById('td-paper'), u=TD.ink&&TD.ink.unit, rec=TD.ink&&TD.ink.rec;
+  if(!ov||!u||!rec||!rec.text)return {};
+  const mem=u.ids.filter(id=>athletes().some(a=>a.id===id));
+  const nLanes=mem.length;   // lanes 0..n-1 = athletes, lane n = Notes column
+  const out={}; mem.forEach(id=>out[id]=[]);
+  const shared=[];
+  ov.querySelectorAll('.ps-in tbody tr').forEach(tr=>{
+    if(tr.classList.contains('ps-blk'))return;
+    const code=(tr.querySelector('.ps-code')||{}).textContent||'';
+    const name=(tr.querySelector('.ps-ex')||{}).textContent||'';
+    const note=rec.text['r|'+code+'|'+nLanes];
+    mem.forEach((id,i)=>{const v=rec.text['r|'+code+'|'+i];if(v||note)out[id].push(code+' '+name+': '+(v||'')+(note?(v?' ':'')+'('+note+')':''));});
+  });
+  ['Session RPE','Minutes'].forEach((lab,ri)=>mem.forEach((id,i)=>{const v=rec.text['f|'+ri+'|'+i];if(v)out[id].push(lab+' '+v);}));
+  if(rec.text.notes)shared.push('Notes: '+rec.text.notes.replace(/\s*\n\s*/g,' / '));
+  Object.keys(out).forEach(id=>{out[id]=out[id].concat(shared);});
+  return out;
+};
+DS.installTyping=function(){
+  if(TD._dsTyping)return; TD._dsTyping=true;
+  if(!document.getElementById('ds-type-css')){const st=document.createElement('style');st.id='ds-type-css';st.textContent=DS.TYPE_CSS;document.head.appendChild(st);}
+  const _open=TD.openSheet;
+  TD.openSheet=function(){const r=_open.apply(this,arguments);try{DS.decorateSheet();}catch(e){console.warn('[DS] type',e);}return r;};
+  const _tool=TD.tool;
+  TD.tool=function(){if(document.querySelector('#td-paper.ds-typing'))DS.setTyping(false,true);return _tool.apply(this,arguments);};
+  const _fin=TD.finish;
+  TD.finish=function(){
+    try{
+      const notes=DS.typedNotes(), date=DS.today(), title=(TD.ink.rec&&TD.ink.rec.title)||'Paper sheet';
+      Object.keys(notes).forEach(id=>{
+        if(!notes[id].length)return;
+        if(!S.sessions[id])S.sessions[id]=[];
+        const txt='Typed on sheet ('+title+'): '+notes[id].join('; ');
+        const ex=S.sessions[id].find(s=>s.date===date&&s.sheet===TD.ink.id&&s.typed);
+        if(ex)ex.notes=txt;else S.sessions[id].push({date,notes:txt,sheet:TD.ink.id,typed:true});
+      });
+    }catch(e){console.warn('[DS] typed notes',e);}
+    return _fin.apply(this,arguments);
+  };
+};
+
 /* ---------- UI ---------- */
 DS.CSS=`
 .ds-wrap{margin:4px 0 18px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:14px;overflow:hidden}
@@ -467,6 +566,7 @@ DS.paint=function(){
 DS.install=function(){
   if(!window.TD||!TD.render||!TD.cardHtml||!document.getElementById('pages'))return false;
   DS.installSync();
+  try{DS.installTyping();}catch(e){console.warn('[DS] typing',e);}
   if(!document.getElementById('ds-css')){const st=document.createElement('style');st.id='ds-css';st.textContent=DS.CSS;document.head.appendChild(st);}
   const _card=TD.cardHtml;
   TD.cardHtml=function(u){
