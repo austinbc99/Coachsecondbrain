@@ -36,7 +36,7 @@ DS.DAYS={
     {t:'2:45',who:['Ludlowe Lax'],note:'Monday = squat day. About session 17 of 20. Lock 10y / top speed / 5-10-5 / T-drill retests for the last 2-3 sessions before break.'},
     {t:'3:45',who:['Scarlet','Avery J'],note:''},
     {t:'5:00',who:['Lucy','Jeremy M'],note:''},
-    {t:'5:45',who:['Mia','Alexa'],note:'One OHM Constant Force rep at 40 lb vs Nov 18. Mia: stays low in acceleration.'},
+    {t:'5:45',who:['Mia','Alexa Van Aken','Liv DiBlasi','Adrianna Loschiavo','Alexa Loschiavo'],note:'Group. One OHM Constant Force rep at 40 lb vs Nov 18. Mia: stays low in acceleration.'},
     {t:'5:45',who:['Denise'],note:''},
     {t:'6:45',who:['Taryn Czick'],note:'Last front squat 100 x5 @ 4-3-0. If OVR is ready: 3-4 rising singles, log bar speed each = front squat baseline.'}
   ]
