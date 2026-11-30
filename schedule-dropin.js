@@ -236,53 +236,72 @@ DS.loadLeahProg=function(){
 };
 
 
-/* Chase Powers — Speed + Power return block, 4 weeks, 2x/week (built Nov 30 2026) */
+/* Chase Powers — Trap Bar Power block, 4 weeks, 2x/week (v2, Nov 30 2026 after VALD:
+   SL jump asym 1.5% so single-leg volume is even; CMJ RSI-mod 0.37 (down 14%) vs SL hop RSI 98th → trap bar + jump contrast) */
 DS.chaseProg=function(){
   const X=(pair,name,block,sets,reps,weight,rest)=>({pair,name,block,sets:String(sets),reps:String(reps),weight:String(weight),tempo:'',rpe:'',rest,cue:'',why:'',src:'coach'});
   const W=[
-    {week:1,phase:'Base',rpe:'RPE 6',tb:'3',sl:'3 L / 2 R',st:3,ohm:'40 lb'},
-    {week:2,phase:'Build',rpe:'RPE 7',tb:'3',sl:'3 L / 2 R',st:4,ohm:'40 lb'},
-    {week:3,phase:'Build',rpe:'RPE 8',tb:'3',sl:'3 L / 2 R',st:4,ohm:'60 lb'},
-    {week:4,phase:'Retest',rpe:'RPE 6',tb:'3',sl:'2 L / 2 R',st:3,ohm:'40 lb'}];
-  return {programVersion:'chase-nov26-v1',source:'Speed + Power Return Block (4 wk, 2x/wk)',goal:'Speed and strength; CMJ transfer; left SL force',
-    season:'Off-Season',loading:'rpe',weeks:4,primaryGoals:['Close CMJ transfer gap','Left SL jump up (31% R-dominant Aug 3)','10 yd + 5-10-5 at week 4 retest'],
+    {week:1,phase:'Base',rpe:'RPE 6',tbs:3,st:3,ohm:'40 lb'},
+    {week:2,phase:'Build',rpe:'RPE 7',tbs:4,st:4,ohm:'40 lb'},
+    {week:3,phase:'Build',rpe:'RPE 8',tbs:4,st:4,ohm:'60 lb'},
+    {week:4,phase:'Retest',rpe:'RPE 6',tbs:3,st:3,ohm:'40 lb'}];
+  return {programVersion:'chase-nov26-v2',source:'Trap Bar Power Block (4 wk, 2x/wk)',goal:'Speed and strength; CMJ transfer via trap bar + jump contrast',
+    season:'Off-Season',loading:'rpe',weeks:4,primaryGoals:['CMJ RSI-mod back up (0.37 Nov 30)','Trap bar strength','10 yd + 5-10-5 at week 4 retest'],
     weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
-      {day:'Day A',sessions:[{type:'Acceleration + Power',warmup:'',exercises:[
+      {day:'Day A',sessions:[{type:'Acceleration + Trap Bar Power',warmup:'',exercises:[
         X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
-        X('B1',w.week===4?'VALD: CMJ + SL Jump — Retest':'VALD: CMJ + SL Jump Check','Speed / COD',1,'3 + 3/side','BW','60 s'),
+        X('B1',w.week===4?'VALD: CMJ + SL Jump — Retest':'VALD: CMJ Check','Speed / COD',1,w.week===4?'3 + 3/side':3,'BW','60 s'),
         X('C1','Falling Start 10 yd','Speed / COD',4,1,'BW','60 s'),
         X('C2',w.week===4?'OHM Constant Force Sprint 10 yd — Test':'OHM Constant Force Sprint 10 yd','Speed / COD',w.st,1,w.ohm,'90 s'),
-        X('D1','Trap Bar Deadlift','Primary Strength',w.week===1?3:4,w.tb,w.rpe,'2 min'),
-        X('D2','CMJ','Plyo / Reactive',4,3,'BW','—'),
-        X('E1','RFESS','Primary Strength',w.sl,6,'DB','60 s'),
-        X('E2','SL Hop → Stick','Plyo / Reactive',w.sl,3,'BW','45 s'),
+        X('D1','Trap Bar Deadlift','Primary Strength',w.tbs,3,w.rpe,'2 min'),
+        X('D2','CMJ','Plyo / Reactive',w.tbs,3,'BW','—'),
+        X('E1','RFESS','Primary Strength',3,'6/side','DB','60 s'),
+        X('E2','SL Hop → Stick','Plyo / Reactive',3,'3/side','BW','45 s'),
         X('F1','Split Squat Iso Hold, 60° Knee','Accessory',3,'30 s/side','BW','45 s'),
         X('F2','Nordic Hamstring, Band-Assisted','Accessory',3,4,'Assist as needed','60 s'),
         X('G1','Long-Lever Hamstring Bridge Iso','Accessory',2,'30 s','BW','45 s')]}]},
-      {day:'Day B',sessions:[{type:'COD + Decel + Top Speed',warmup:'',exercises:[
+      {day:'Day B',sessions:[{type:'COD + Decel + Trap Bar Jump',warmup:'',exercises:[
         X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
         X('B1','Decel: 10 yd → 3-Step Stop','Speed / COD',4,1,'BW','60 s'),
         X('B2',w.week===4?'5-10-5 — Test':'505 (L + R turn)','Speed / COD',3,w.week===4?1:'1/side','BW','90 s'),
         X('C1','Fly 10, 20 yd Build-In','Speed / COD',w.st,1,'BW','2 min'),
-        X('D1','Lateral Bound → Stick','Plyo / Reactive',w.sl,3,'BW','45 s'),
-        X('E1','Barbell Hip Thrust','Primary Strength',4,6,w.rpe,'90 s'),
-        X('E2','Seated Box Jump','Plyo / Reactive',4,3,'BW','—'),
-        X('F1','SL RDL','Primary Strength',w.sl,6,'DB','60 s'),
+        X('D1','Lateral Bound → Stick','Plyo / Reactive',3,'3/side','BW','45 s'),
+        X('E1','Trap Bar Jump','Primary Strength',4,3,'20–30% TBDL','90 s'),
+        X('E2','Barbell Hip Thrust','Primary Strength',3,6,w.rpe,'90 s'),
+        X('F1','SL RDL','Primary Strength',3,'6/side','DB','60 s'),
         X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
         X('G1','Pallof Press, Half-Kneeling','Accessory',2,'8/side','Band','45 s')]}]}
     ]}))};
 };
 DS.loadChaseProg=function(){
-  if(lsGet('ds_chaseprog_v1')==='1')return 0;
+  if(lsGet('ds_chaseprog_v2')==='1')return 0;
   if(!hasS()||!S.programs||!window.CRX||!CRX.install||!window.TD||!TD.next)return -1;
   const a=DS.match('Chase Powers'); if(!a)return -1;
   const cur=S.programs[a.id];
+  if(cur&&cur.programVersion==='chase-nov26-v2'){lsSet('ds_chaseprog_v2','1');return 0;}
   let open=false; try{open=!!(cur&&TD.next(a.id));}catch(e){}
-  if(open&&cur.programVersion!=='chase-nov26-v1'){lsSet('ds_chaseprog_v1','1');return 0;}  // a live program is still running: leave it
+  if(open&&cur.programVersion!=='chase-nov26-v1'){lsSet('ds_chaseprog_v2','1');return 0;}  // a different live program is running: leave it
+  const keepLog=(cur&&cur.programVersion==='chase-nov26-v1'&&Array.isArray(cur.sessionLog))?cur.sessionLog.slice():[];
+  const keepAct=(cur&&cur.programVersion==='chase-nov26-v1')?cur.actuals:null;
   const st=CRX.install(a,DS.chaseProg());
-  const p=S.programs[a.id]; if(p)p._llHam=DS.today();
-  lsSet('ds_chaseprog_v1','1');
+  const p=S.programs[a.id];
+  if(p){p._llHam=DS.today();if(keepLog.length)p.sessionLog=keepLog;if(keepAct)p.actuals=keepAct;}
+  lsSet('ds_chaseprog_v2','1');
   return st==='same'?0:1;
+};
+/* Chase VALD 30 Nov 2026 */
+DS.chaseVald=function(){
+  if(lsGet('ds_chasevald_1130')==='1')return 0;
+  if(!hasS())return -1;
+  const a=DS.match('Chase Powers'); if(!a)return -1;
+  const u={sl_jump_power_l:34.1,sl_jump_power_r:33.6,asy:1.5,hop_force:4326,cmj_rsimod:0.37,sl_dj_power_r:88.0,sl_hop_l:1.41,sl_hop_r:1.39,cod:4.701};
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,u,{asys:'L',sl_jump_asym_pct:1.5,sl_jump_asym_side:'Left',hop_force_asym:'9.1% R',test_date:'2026-11-30'});
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-11-30'&&/^VALD 30 Nov/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-11-30',notes:'VALD 30 Nov 2026: SL jump power L 34.1 W/kg (88th, down 7.4%) / R 33.6 (86th, down 2.6%), asym 1.5% L (was 31% R Aug 3); hop test 4326 N (91st, down 3.8%), asym 9.1% R; CMJ RSI-mod 0.37 (55th, down 14%); SL drop jump power R 88.0 W/kg (92nd); SL hop RSI L 1.41 / R 1.39 (98th both); SL land and hold R 88 N; 5-10-5 4.701 s (4.3% faster).',updates:u});
+  lsSet('ds_chasevald_1130','1');
+  return 1;
 };
 
 /* ---------- day plan ---------- */
@@ -589,6 +608,7 @@ DS.install=function(){
     try{const r=DS.seedRoster2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] roster2',e);}
     try{const r=DS.loadLeahProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leah prog',e);}
     try{const r=DS.loadChaseProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase prog',e);}
+    try{const r=DS.chaseVald();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase vald',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
