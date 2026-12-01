@@ -16178,6 +16178,35 @@ DS.ellaLeighton=function(){
   lsSet(key,'1');
   return changed?1:0;
 };
+/* Dec 1: OHM history for Ella + Leighton, and Ella's front squat start load */
+DS.EL_OHM={
+  'Ella Weiss':{log:[{label:'earlier test',lv:{4:[146.4,148,164],6:[121,128,127],8:[95,93,97]}},{label:'Oct 10',lv:{4:[145,153,171],6:[131,134,137]}},{label:'later session (with front squat 4×6 @ 65, RPE 7/6/7)',lv:{4:[167,184,185]}}],
+    note:'OHM Constant Speed (lb): earlier test L4 146/148/164, L6 121/128/127, L8 95/93/97; Oct 10 L4 145/153/171, L6 131/134/137; later session L4 167/184/185 (best 185). Front squat 4×6 @ 65 lb, RPE 7/6/7.'},
+  'Leighton Brady':{log:[{label:'earlier test',lv:{4:[192]}}],note:'OHM Constant Speed (lb): L4 192. No L6/L8 yet.'}};
+DS.ellaLeighton2=function(){
+  const key='ds_ella_leighton_ohm_1201';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_ella_leighton_1201')!=='1')return -1;
+  let n=0;
+  Object.keys(DS.EL_OHM).forEach(name=>{
+    const a=DS.match(name);if(!a)return;
+    const o=DS.EL_OHM[name];
+    a.ohmLbs=o.log;
+    if(!S.sessions[a.id])S.sessions[a.id]=[];
+    if(!S.sessions[a.id].some(s=>/^OHM Constant Speed \(lb\)/.test(s.notes||'')))S.sessions[a.id].push({date:'2026-12-01',notes:o.note});
+    n++;
+  });
+  // Ella's front squat: 4×6 @ 65 lb was RPE 6–7, so RPE 6 for 5 starts near 70
+  const e=DS.match('Ella Weiss'),p=e&&S.programs[e.id];
+  if(p&&p.programVersion==='ella-dec26-b1'){
+    const set={1:'70 lb',2:'75 lb',3:'80 lb',4:'70 lb',5:'85 lb',6:'75 lb'};
+    (p.weeks_data||[]).forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>(s.exercises||[]).forEach(x=>{
+      if(x.name==='Front Squat'&&set[w.week])x.weight=set[w.week]+' ('+(x.weight||'').replace(/\s*\(.*\)$/,'')+')';}))));
+    n++;
+  }
+  lsSet(key,'1');
+  return n?1:0;
+};
 /* Chase VALD 30 Nov 2026 */
 DS.chaseVald=function(){
   if(lsGet('ds_chasevald_1130')==='1')return 0;
@@ -16524,6 +16553,7 @@ DS.install=function(){
     try{const r=DS.loadChaseProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase prog',e);}
     try{const r=DS.chaseVald();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase vald',e);}
     try{const r=DS.ellaLeighton();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton',e);}
+    try{const r=DS.ellaLeighton2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton ohm',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
