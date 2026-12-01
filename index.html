@@ -16201,7 +16201,7 @@ DS.ellaLeighton2=function(){
   if(p&&p.programVersion==='ella-dec26-b1'){
     const set={1:'70 lb',2:'75 lb',3:'80 lb',4:'70 lb',5:'85 lb',6:'75 lb'};
     (p.weeks_data||[]).forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>(s.exercises||[]).forEach(x=>{
-      if(x.name==='Front Squat'&&set[w.week])x.weight=set[w.week]+' ('+(x.weight||'').replace(/\s*\(.*\)$/,'')+')';}))));
+      if(x.name==='Front Squat'&&set[w.week]&&!/^\d+\s*lb/.test(x.weight||''))x.weight=set[w.week]+' ('+(x.weight||'').replace(/\s*\(.*\)$/,'')+')';}))));
     n++;
   }
   lsSet(key,'1');
@@ -16231,6 +16231,70 @@ DS.cfSpecific=function(){
     }))));
   });
   lsSet(key,'1');
+  return n?1:0;
+};
+/* Dec 1: adjustments from Ella's and Leighton's Day A sheet notes (done in chat, API out of credits),
+   plus Ella's OVR front squat set and her velocity stop on every front squat row. */
+DS.ADJ1201={
+  'Ella Weiss':{ver:'ella-dec26-b1',
+    ovr:'OVR front squat set 1: 65 lb × 5 — best rep 0.69 m/s, set avg 0.62, slowest 0.55 (rep 4), ~20% velocity loss; peak 1.17 m/s, 23.3 in, 403 W.',
+    summary:'Carried today\'s swaps into W2 Day A (Bear Cat Jump 30 lb, pistol squats, hamstring sliders with 3 s hold), dropped the Day A long-lever bridge iso, and added the 0.55 m/s velocity stop to every front squat.',
+    ch:[
+      {w:2,d:'Day A',n:'Trap Bar Jump',set:{name:'Bear Cat Jump',weight:'30 lb'},why:'Bear cat jump w 30 lb used for D2 today'},
+      {w:2,d:'Day A',n:'RFESS',set:{name:'Pistol Squat',reps:'5/side',weight:'BW'},why:'Pistol squats used for E1 today'},
+      {w:2,d:'Day A',n:'Nordic Hamstring, Band-Assisted',set:{name:'Hamstring Slider, 3 s Hold',reps:'6',weight:'BW'},why:'Sliders w 3 s hold 3×6 used for F1 today'},
+      {w:2,d:'Day A',n:'Long-Lever Hamstring Bridge Iso',remove:true,why:'No need (Day B keeps its long-lever bridge iso)'},
+      {w:'all',n:'Front Squat',stop:true,why:'OVR 65 × 5 lost ~20% by rep 4; end the set below 0.55 m/s'}]},
+  'Leighton Brady':{ver:'leighton-dec26-b1',
+    summary:'10 yd was run without the laser, so W1 Day B now opens with the 10 yd laser test. Carried today\'s swaps into W2 Day A: belt squat (three 45s) for front squat and 32 in hurdle → box jump.',
+    ch:[
+      {w:1,d:'Day B',insertBefore:'5-10-5 — Test (laser)',ex:{name:'10 yd Sprint — Test (laser)',block:'Speed / COD',sets:'3',reps:'1',weight:'Max',tempo:'',rpe:'',rest:'2 min',cue:''},why:'Day A 10 yd was run without the laser; no 10 yd baseline yet'},
+      {w:2,d:'Day A',n:'Front Squat',set:{name:'Belt Squat',weight:'135 lb (RPE 7)'},why:'Belt squat with three 45s used for D1 today'},
+      {w:2,d:'Day A',n:'Box Jump',set:{name:'Hurdle → Box Jump (32 in)'},why:'32 in hurdle to box jump used for D2 today'}]}};
+DS.adj1201=function(){
+  const key='ds_adj_notes_1201';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs)return -1;
+  const date='2026-12-01';let n=0;
+  for(const name of Object.keys(DS.ADJ1201)){
+    const cfg=DS.ADJ1201[name],a=DS.match(name);if(!a)return -1;
+    const p=S.programs[a.id];if(!p||p.programVersion!==cfg.ver)continue;
+    const W=p.weeks_data||[],lines=[];
+    const dayOf=(w,d)=>{const wk=W.find(x=>String(x.week)===String(w));return wk&&(wk.days||[]).find(x=>x.day===d);};
+    const exs=d=>(d&&d.sessions&&d.sessions[0]&&d.sessions[0].exercises)||null;
+    cfg.ch.forEach(c=>{
+      if(c.w==='all'){
+        W.forEach(wk=>(wk.days||[]).forEach(d=>(exs(d)||[]).forEach(e=>{
+          if(e.name!==c.n||/0\.55 m\/s/.test(e.weight||''))return;
+          const prev={weight:e.weight};e.weight=(e.weight||'')+' · stop set < 0.55 m/s';
+          e.adj={date,reason:c.why,prev,from:date};lines.push('W'+wk.week+' '+d.day+' '+(e.pair||'')+' '+e.name+': velocity stop < 0.55 m/s');n++;}))); return;}
+      const d=dayOf(c.w,c.d),L=exs(d);if(!L)return;
+      if(c.insertBefore){
+        if(L.some(e=>e.name===c.ex.name))return;
+        const i=L.findIndex(e=>e.name===c.insertBefore);if(i<0)return;
+        const blk=L[i].pair?L[i].pair[0]:'B';
+        L.splice(i,0,Object.assign({pair:blk+'1'},c.ex,{adj:{date,reason:c.why,prev:{added:true},from:date}}));
+        let k=1;L.forEach(e=>{if(e.pair&&e.pair[0]===blk)e.pair=blk+(k++);});
+        lines.push('W'+c.w+' '+c.d+': added '+c.ex.name+' '+c.ex.sets+'×'+c.ex.reps);n++;return;}
+      const i=L.findIndex(e=>e.name===c.n);if(i<0)return;
+      if(c.remove){const e=L.splice(i,1)[0];
+        if(!Array.isArray(p.removedEx))p.removedEx=[];p.removedEx.push({week:c.w,day:c.d,ex:e,date,reason:c.why});
+        lines.push('W'+c.w+' '+c.d+' '+(e.pair||'')+' '+e.name+': removed');n++;return;}
+      const e=L[i],prev={};
+      Object.keys(c.set).forEach(f=>{prev[f]=e[f]==null?'':e[f];e[f]=c.set[f];});
+      e.adj={date,reason:c.why,prev,from:date};
+      lines.push('W'+c.w+' '+c.d+' '+(e.pair||'')+' '+Object.keys(prev).map(f=>f+' '+(prev[f]||'—')+'→'+e[f]).join(', '));n++;
+    });
+    if(!Array.isArray(p.adjustLog))p.adjustLog=[];
+    p.adjustLog.push({date,from:date,summary:cfg.summary,changes:lines});
+    if(!S.sessions[a.id])S.sessions[a.id]=[];
+    if(cfg.ovr&&!S.sessions[a.id].some(s=>/^OVR front squat set 1/.test(s.notes||'')))S.sessions[a.id].push({date,notes:cfg.ovr});
+    if(lines.length)S.sessions[a.id].push({date,notes:'Adjusted from '+date+' notes: '+lines.join('; '),adjust:true});
+    const box=S.adjInbox&&typeof S.adjInbox==='object'?S.adjInbox:{};
+    Object.keys(box).forEach(k=>{const it=box[k];if(it&&it.athId===a.id&&it.date===date&&it.status!=='applied'){it.status='applied';it.applied=Date.now();it.err='';it.plan={summary:cfg.summary,questions:[],changes:[],flags:[]};it.appliedLines=lines;}});
+  }
+  lsSet(key,'1');
+  try{if(window.AJ&&AJ.refresh)AJ.refresh();}catch(e){}
   return n?1:0;
 };
 /* Chase VALD 30 Nov 2026 */
@@ -16581,6 +16645,7 @@ DS.install=function(){
     try{const r=DS.ellaLeighton();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton',e);}
     try{const r=DS.ellaLeighton2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton ohm',e);}
     try{const r=DS.cfSpecific();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] cf lb',e);}
+    try{const r=DS.adj1201();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
