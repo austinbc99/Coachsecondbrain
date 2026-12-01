@@ -16116,7 +16116,7 @@ DS.leightonProg=function(){
 DS.ellaProg=function(){
   const X=DS.blockX;
   return {programVersion:'ella-dec26-b1',source:'Block 1 — Acceleration + Decel + Power (6 wk, 2x/wk)',goal:'Faster first 10 yd, cleaner decel and cuts for March soccer + lacrosse',
-    season:'Off-Season',loading:'rpe',weeks:6,primaryGoals:['10 yd under 2.10 (2.178 Dec 1)','5-10-5 down from 5.429','CMJ RSI-mod up from 0.34 (45th)'],
+    season:'Off-Season',loading:'rpe',weeks:6,primaryGoals:['10 yd under 2.10 (2.178 Sep 20)','5-10-5 down from 5.429','CMJ RSI-mod up from 0.34 (45th)'],
     weeks_data:DS.B1W.map(w=>({week:w.week,phase:w.phase,days:[
       {day:'Day A',sessions:[{type:'Acceleration + Power',warmup:'',exercises:[
         X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
@@ -16146,8 +16146,8 @@ DS.ellaProg=function(){
     ]}))};
 };
 DS.EL_VALD={
-  'Ella Weiss':{v:{sl_jump_power_l:28.7,sl_jump_power_r:28.3,asy:1.2,asys:'L',hop_force:4025,cmj_rsimod:0.34,pro_agility:5.429,sprint_10yd:2.178,test_date:'2026-12-01'},
-    note:'VALD 1 Dec 2026: SL jump power L 28.7 W/kg (58th, up 29%) / R 28.3 (55th, up 24%), asym 1.2% L; hop test 4025 N (84th, up 6.3%), asym 1.3% L; CMJ RSI-mod 0.34 (45th, up 32%); 5-10-5 5.429 s; 10 yd 2.178 s. Soccer + lacrosse, big season March.'},
+  'Ella Weiss':{v:{sl_jump_power_l:28.7,sl_jump_power_r:28.3,asy:1.2,asys:'L',hop_force:4025,cmj_rsimod:0.34,pro_agility:5.429,sprint_10yd:2.178,sprint_10yd_date:'2026-09-20',test_date:'2026-12-01'},
+    note:'VALD 1 Dec 2026: SL jump power L 28.7 W/kg (58th, up 29%) / R 28.3 (55th, up 24%), asym 1.2% L; hop test 4025 N (84th, up 6.3%), asym 1.3% L; CMJ RSI-mod 0.34 (45th, up 32%); 5-10-5 5.429 s; 10 yd 2.178 s (from Sep 20 testing, not Dec 1). Soccer + lacrosse, big season March.'},
   'Leighton Brady':{v:{sl_jump_power_l:31.7,sl_jump_power_r:33.8,asy:6.4,asys:'R',cmj_rsimod:0.46,test_date:'2026-12-01'},
     note:'VALD 1 Dec 2026: SL jump power L 31.7 W/kg (76th, up 7%) / R 33.8 (86th, up 25%), asym 6.4% R; CMJ RSI-mod 0.46 (75th, down 27%). Committed; season end of March. No sprint or COD on file: baseline 10 yd + 5-10-5 in week 1.'}};
 DS.ellaLeighton=function(){
@@ -16316,6 +16316,19 @@ DS.adj1201b=function(){
     if(!S.sessions[a.id])S.sessions[a.id]=[];
     S.sessions[a.id].push({date,notes:'Adjusted from 2026-12-01 notes: W1 Day B: added 10 yd Sprint — Test (laser) 3×1 (no 10 yd test on Day A)',adjust:true});
   }
+  lsSet(key,'1');
+  return 1;
+};
+/* Dec 1 (c): Ella's 10 yd 2.178 is from her Sep 20 VALD day, not Dec 1. */
+DS.ella10date=function(){
+  const key='ds_ella10_date_1201';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS())return -1;
+  const a=DS.match('Ella Weiss');if(!a)return -1;
+  if(a.vald&&a.vald.sprint_10yd==2.178)a.vald.sprint_10yd_date='2026-09-20';
+  (S.sessions[a.id]||[]).forEach(s=>{if(s&&/^VALD 1 Dec 2026/.test(s.notes||''))s.notes=s.notes.replace('10 yd 2.178 s','10 yd 2.178 s (from Sep 20 testing, not Dec 1)');});
+  const p=S.programs&&S.programs[a.id];
+  if(p&&Array.isArray(p.primaryGoals))p.primaryGoals=p.primaryGoals.map(g=>g.replace('(2.178 Dec 1)','(2.178 Sep 20)'));
   lsSet(key,'1');
   return 1;
 };
@@ -16669,6 +16682,7 @@ DS.install=function(){
     try{const r=DS.cfSpecific();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] cf lb',e);}
     try{const r=DS.adj1201();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201',e);}
     try{const r=DS.adj1201b();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201b',e);}
+    try{const r=DS.ella10date();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella 10 date',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
