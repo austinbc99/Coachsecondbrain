@@ -307,7 +307,7 @@ DS.leightonProg=function(){
       {day:'Day A',sessions:[{type:'Acceleration + Lower Strength',warmup:'',exercises:[
         X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
         X('B1',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:w.sp,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
-        X('B2','OHM Constant Force Sprint 10 yd','Speed / COD',w.sp,1,'Accel level','90 s'),
+        X('B2',w.test?'OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:w.sp,w.test?'1 each load':1,w.test?'20 / 40 / 60 lb':({"2": "45 lb", "3": "50 lb", "4": "30 lb", "5": "55 lb"})[w.week],w.test?'2 min':'90 s'),
         X('C1','CMJ','Plyo / Reactive',3,3,'BW','45 s'),
         X('C2','Pogo Hops','Plyo / Reactive',3,10,'BW','45 s'),
         X('D1','Front Squat','Primary Strength',w.s,5,w.rpe,'2 min'),
@@ -338,7 +338,7 @@ DS.ellaProg=function(){
         X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
         X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
         X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:w.sp,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
-        X('B3','OHM Constant Force Sprint 10 yd','Speed / COD',w.sp,1,'Accel level','90 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:w.sp,w.test?'1 each load':1,w.test?'20 / 40 / 60 lb':({"2": "40 lb", "3": "45 lb", "4": "30 lb", "5": "50 lb"})[w.week],w.test?'2 min':'90 s'),
         X('C1','Pogo Hops','Plyo / Reactive',3,10,'BW','45 s'),
         X('C2','Hurdle Hop → Stick','Plyo / Reactive',3,4,'BW','45 s'),
         X('D1','Front Squat','Primary Strength',w.s,5,w.rpe,'2 min'),
@@ -420,6 +420,32 @@ DS.ellaLeighton2=function(){
       if(x.name==='Front Squat'&&set[w.week])x.weight=set[w.week]+' ('+(x.weight||'').replace(/\s*\(.*\)$/,'')+')';}))));
     n++;
   }
+  lsSet(key,'1');
+  return n?1:0;
+};
+/* Dec 1: every OHM Constant Force row gets a specific pound load (no "Accel level" / "% BW").
+   Patches the installed programs in place so logged work is kept. */
+DS.CF_LB={
+  'taryn-b1-v1':{1:'35 lb',2:'40 lb',3:'40 lb',4:'30 lb',5:'45 lb',6:'40 lb'},
+  'chloe-b1-v1':{1:'40 lb',2:'40 lb',3:'45 lb',4:'45 lb'},
+  'ella-dec26-b1':{1:'20 / 40 / 60 lb',2:'40 lb',3:'45 lb',4:'30 lb',5:'50 lb',6:'20 / 40 / 60 lb'},
+  'leighton-dec26-b1':{1:'20 / 40 / 60 lb',2:'45 lb',3:'50 lb',4:'30 lb',5:'55 lb',6:'20 / 40 / 60 lb'}};
+DS.cfSpecific=function(){
+  const key='ds_cf_lb_1201';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs)return -1;
+  let n=0;
+  Object.keys(S.programs).forEach(id=>{
+    const p=S.programs[id],map=p&&DS.CF_LB[p.programVersion];if(!map)return;
+    (p.weeks_data||[]).forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>(s.exercises||[]).forEach(e=>{
+      if(!/Constant Force/.test(e.name||'')||/\d+\s*lb/.test(String(e.weight||''))||!map[w.week])return;
+      e.weight=map[w.week];
+      if(/ramp|20 \/ 40/.test(map[w.week])||/— Test/.test(e.name)){
+        if(/\//.test(map[w.week])){e.name='OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb';e.sets='3';e.reps='1 each load';e.rest='2 min';}
+      }
+      n++;
+    }))));
+  });
   lsSet(key,'1');
   return n?1:0;
 };
@@ -770,6 +796,7 @@ DS.install=function(){
     try{const r=DS.chaseVald();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase vald',e);}
     try{const r=DS.ellaLeighton();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton',e);}
     try{const r=DS.ellaLeighton2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton ohm',e);}
+    try{const r=DS.cfSpecific();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] cf lb',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
