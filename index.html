@@ -16073,6 +16073,111 @@ DS.loadChaseProg=function(){
   lsSet('ds_chaseprog_v2','1');
   return st==='same'?0:1;
 };
+/* Ella Weiss + Leighton Brady — VALD 1 Dec 2026 + Block 1 (6 wk, 2x/wk, Dec 1 – Jan 10).
+   Season targets: late March. Later blocks get built at the week-6 retest. */
+DS.blockX=(pair,name,block,sets,reps,weight,rest)=>({pair,name,block,sets:String(sets),reps:String(reps),weight:String(weight),tempo:'',rpe:'',rest,cue:'',why:'',src:'coach'});
+DS.B1W=[
+  {week:1,phase:'Base',rpe:'RPE 6',s:3,sp:4,test:true},
+  {week:2,phase:'Build',rpe:'RPE 7',s:4,sp:4},
+  {week:3,phase:'Build',rpe:'RPE 8',s:4,sp:5},
+  {week:4,phase:'Deload',rpe:'RPE 6',s:3,sp:3},
+  {week:5,phase:'Build',rpe:'RPE 8',s:4,sp:5},
+  {week:6,phase:'Retest',rpe:'RPE 6',s:3,sp:3,test:true}];
+DS.leightonProg=function(){
+  const X=DS.blockX;
+  return {programVersion:'leighton-dec26-b1',source:'Block 1 — Strength + Speed Base (6 wk, 2x/wk)',goal:'Stronger and faster for late-March season',
+    season:'Off-Season',loading:'rpe',weeks:6,primaryGoals:['Lower-body strength (front squat + trap bar)','CMJ RSI-mod back up (0.46, down 27%)','10 yd + 5-10-5 baseline wk 1, retest wk 6'],
+    weeks_data:DS.B1W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Day A',sessions:[{type:'Acceleration + Lower Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:w.sp,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B2','OHM Constant Force Sprint 10 yd','Speed / COD',w.sp,1,'Accel level','90 s'),
+        X('C1','CMJ','Plyo / Reactive',3,3,'BW','45 s'),
+        X('C2','Pogo Hops','Plyo / Reactive',3,10,'BW','45 s'),
+        X('D1','Front Squat','Primary Strength',w.s,5,w.rpe,'2 min'),
+        X('D2','Box Jump','Plyo / Reactive',w.s,3,'BW','—'),
+        X('E1','RFESS','Primary Strength',3,'6/side','DB','60 s'),
+        X('E2','Chin-Up','Primary Strength',3,5,'BW / band','60 s'),
+        X('F1','Nordic Hamstring, Band-Assisted','Accessory',3,4,'Assist as needed','60 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s')]}]},
+      {day:'Day B',sessions:[{type:'COD + Top Speed + Posterior Chain',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1',w.test?'5-10-5 — Test (laser)':'505 (L + R turn)','Speed / COD',w.test?2:3,w.test?'1/side':'1/side','Max','90 s'),
+        X('B2','Decel: 10 yd → 3-Step Stop','Speed / COD',4,1,'BW','60 s'),
+        X('C1','Fly 10, 20 yd Build-In','Speed / COD',w.week===1||w.week===4?2:3,1,'95%, laser','2 min'),
+        X('D1','Trap Bar Deadlift, High Handles','Primary Strength',w.s,4,w.rpe,'2 min'),
+        X('D2','Lateral Bound → Stick','Plyo / Reactive',3,'3/side','BW','45 s'),
+        X('E1','SL RDL','Primary Strength',3,'6/side','DB','60 s'),
+        X('E2','DB Bench Press','Primary Strength',3,8,'RPE 7','60 s'),
+        X('F1','Long-Lever Hamstring Bridge Iso','Accessory',2,'30 s/side','BW','45 s'),
+        X('F2','Pallof Press, Half-Kneeling','Accessory',2,'8/side','Band','45 s')]}]}
+    ]}))};
+};
+DS.ellaProg=function(){
+  const X=DS.blockX;
+  return {programVersion:'ella-dec26-b1',source:'Block 1 — Acceleration + Decel + Power (6 wk, 2x/wk)',goal:'Faster first 10 yd, cleaner decel and cuts for March soccer + lacrosse',
+    season:'Off-Season',loading:'rpe',weeks:6,primaryGoals:['10 yd under 2.10 (2.178 Dec 1)','5-10-5 down from 5.429','CMJ RSI-mod up from 0.34 (45th)'],
+    weeks_data:DS.B1W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Day A',sessions:[{type:'Acceleration + Power',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:w.sp,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B3','OHM Constant Force Sprint 10 yd','Speed / COD',w.sp,1,'Accel level','90 s'),
+        X('C1','Pogo Hops','Plyo / Reactive',3,10,'BW','45 s'),
+        X('C2','Hurdle Hop → Stick','Plyo / Reactive',3,4,'BW','45 s'),
+        X('D1','Front Squat','Primary Strength',w.s,5,w.rpe,'2 min'),
+        X('D2','Trap Bar Jump','Plyo / Reactive',w.s,3,'20–30% TBDL','—'),
+        X('E1','RFESS','Primary Strength',3,'6/side','DB','60 s'),
+        X('E2','Chin-Up','Primary Strength',3,5,'BW / band','60 s'),
+        X('F1','Nordic Hamstring, Band-Assisted','Accessory',3,4,'Assist as needed','60 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s')]}]},
+      {day:'Day B',sessions:[{type:'Decel + COD + Lower Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—'),
+        X('B1','Snapdown → Stick','Speed / COD',3,4,'BW','30 s'),
+        X('B2','Decel: 10 yd → 3-Step Stop','Speed / COD',4,1,'BW','60 s'),
+        X('B3',w.test?'5-10-5 — Test (laser)':'505 (L + R turn)','Speed / COD',w.test?2:3,'1/side','Max','90 s'),
+        X('C1','Lateral Bound → Stick','Plyo / Reactive',3,'3/side','BW','45 s'),
+        X('D1','Trap Bar Deadlift, High Handles','Primary Strength',w.s,4,w.rpe,'2 min'),
+        X('D2','Lateral Lunge','Primary Strength',3,'6/side','DB','60 s'),
+        X('E1','SL RDL','Primary Strength',3,'6/side','DB','60 s'),
+        X('E2','Banded Lateral Walk','Accessory',2,'15/side','Band','30 s'),
+        X('F1','Long-Lever Hamstring Bridge Iso','Accessory',2,'30 s/side','BW','45 s'),
+        X('F2','Pallof Press, Half-Kneeling','Accessory',2,'8/side','Band','45 s')]}]}
+    ]}))};
+};
+DS.EL_VALD={
+  'Ella Weiss':{v:{sl_jump_power_l:28.7,sl_jump_power_r:28.3,asy:1.2,asys:'L',hop_force:4025,cmj_rsimod:0.34,pro_agility:5.429,sprint_10yd:2.178,test_date:'2026-12-01'},
+    note:'VALD 1 Dec 2026: SL jump power L 28.7 W/kg (58th, up 29%) / R 28.3 (55th, up 24%), asym 1.2% L; hop test 4025 N (84th, up 6.3%), asym 1.3% L; CMJ RSI-mod 0.34 (45th, up 32%); 5-10-5 5.429 s; 10 yd 2.178 s. Soccer + lacrosse, big season March.'},
+  'Leighton Brady':{v:{sl_jump_power_l:31.7,sl_jump_power_r:33.8,asy:6.4,asys:'R',cmj_rsimod:0.46,test_date:'2026-12-01'},
+    note:'VALD 1 Dec 2026: SL jump power L 31.7 W/kg (76th, up 7%) / R 33.8 (86th, up 25%), asym 6.4% R; CMJ RSI-mod 0.46 (75th, down 27%). Committed; season end of March. No sprint or COD on file: baseline 10 yd + 5-10-5 in week 1.'}};
+DS.ellaLeighton=function(){
+  const key='ds_ella_leighton_1201';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs||!window.CRX||!CRX.install)return -1;
+  let changed=0;
+  [['Ella Weiss',DS.ellaProg,{sport:'Soccer / Lacrosse',status:'Off-Season',age:'16',sex:'F',goals:'Faster first 10 yd, cleaner decel and cuts for March soccer + lacrosse'}],
+   ['Leighton Brady',DS.leightonProg,{sport:'Lacrosse',status:'Off-Season',age:'17',sex:'F',goals:'Stronger and faster for late-March season'}]].forEach(([name,mk,info])=>{
+    let a=DS.match(name);
+    if(!a){const [f,...l]=name.split(' ');a={id:name==='Leighton Brady'?'ds-leighton-brady':'ds-ella-weiss',created:DS.today(),first:f,last:l.join(' '),position:'',notes:'',vald:{}};Object.assign(a,info);S.athletes.push(a);changed++;}
+    else{['status','goals'].forEach(k=>{a[k]=info[k];});if(!a.sport||/^(|lacrosse|soccer)$/i.test(a.sport))a.sport=info.sport;if(!a.age)a.age=info.age;if(!a.sex)a.sex=info.sex;}
+    const V=DS.EL_VALD[name];
+    if(!a.vald)a.vald={};Object.assign(a.vald,V.v);
+    if(!S.sessions[a.id])S.sessions[a.id]=[];
+    if(!S.sessions[a.id].some(s=>s.date==='2026-12-01'&&/^VALD 1 Dec/.test(s.notes||'')))S.sessions[a.id].push({date:'2026-12-01',notes:V.note});
+    const st=CRX.install(a,mk());if(st!=='same')changed++;
+  });
+  // both are in today
+  try{
+    if(DS.today()==='2026-12-01'&&window.TD&&TD.plan&&TD.setPlan){
+      const ids=['Ella Weiss','Leighton Brady'].map(n=>DS.match(n)).filter(Boolean).map(a=>a.id);
+      const cur=TD.plan('2026-12-01');const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+      let n=0;ids.forEach(id=>{if(!pi.includes(id)){pi.push(id);n++;}});
+      if(n){TD.setPlan(pi,pg,'2026-12-01');changed++;}
+    }
+  }catch(e){console.warn('[DS] el plan',e);}
+  lsSet(key,'1');
+  return changed?1:0;
+};
 /* Chase VALD 30 Nov 2026 */
 DS.chaseVald=function(){
   if(lsGet('ds_chasevald_1130')==='1')return 0;
@@ -16418,6 +16523,7 @@ DS.install=function(){
     try{const r=DS.loadLeahProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leah prog',e);}
     try{const r=DS.loadChaseProg();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase prog',e);}
     try{const r=DS.chaseVald();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase vald',e);}
+    try{const r=DS.ellaLeighton();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella leighton',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
