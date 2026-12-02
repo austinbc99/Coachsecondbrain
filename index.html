@@ -16319,6 +16319,89 @@ DS.adj1201b=function(){
   lsSet(key,'1');
   return 1;
 };
+/* Daisy Hackett — VALD 2 Dec 2026 + Block 1 (4 wk, 1x/wk). Cal field hockey commit; ice hockey now (in-season), lacrosse in spring.
+   Back history (worse during field hockey season, better now): no back squat, no loaded spinal flexion, no loaded end-range extension.
+   SL jump 32% L-dominant → right-biased single-leg volume. CMJ RSI-mod 1.40 (+417%) reads as a bad trial → recheck week 1. */
+DS.daisyProg=function(){
+  const X=DS.blockX;
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,fly:2,ohm:'20 / 40 / 60 lb',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7',s:4,fly:3,ohm:'40 lb'},
+    {week:3,phase:'Build',rpe:'RPE 8',s:4,fly:4,ohm:'45 lb'},
+    {week:4,phase:'Retest',rpe:'RPE 6',s:3,fly:2,ohm:'20 / 40 / 60 lb',test:true}];
+  return {programVersion:'daisy-dec26-b1',source:'Block 1 — Sprint Mechanics + Back-Safe Strength (4 wk, 1x/wk)',
+    goal:'Sprint mechanics and right-leg power; back-safe strength through ice hockey season into lacrosse',
+    season:'In-Season',loading:'rpe',weeks:4,
+    primaryGoals:['Fly 10 time down (mechanics, laser)','SL jump asym under 15% (32% L Dec 2; R 29.0 W/kg)','Clean CMJ RSI-mod baseline (1.40 Dec 2 suspect)','505 L/R + 10 yd sprint-to-stop baseline wk 1, retest wk 4'],
+    valdFlags:['SL jump power L 42.5 W/kg (100th) / R 29.0 (59th), asym 32% L','CMJ RSI-mod 1.40 m/s (+417%), likely bad trial: recheck','BW 131.2 lb'],
+    rules:['No back squat, no loaded spinal flexion, no loaded end-range extension. Hinge = high-handle trap bar + SL RDL only.',
+      'Back up that day: trap bar out, RFESS gets its 4th set; SL hop drops to 2 × 3 R only.',
+      'Right-side bias 3 R / 2 L on single-leg work until SL jump asym is under 15%.',
+      'Not the day before an ice hockey game. 60-min cap; cut order: F3, one set E, C2. Never cut B, C1 or E1.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?'Baseline + Sprint Mechanics + Strength':'Sprint Mechanics + COD + Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1) incl. 90/90 Hip + Half-Kneeling Hip Flexor','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—'),
+        ...(w.week===1?[X('A3','VALD: CMJ Recheck','Movement Prep',1,3,'BW','30 s')]:[]),
+        ...(w.week===4?[X('A3','VALD: CMJ + SL Jump — Retest','Movement Prep',1,'3 + 3/side','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',3,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
+        X('C1',w.test?'Fly 10, 20 yd Build-In — Test (laser)':'Fly 10, 20 yd Build-In','Speed / COD',w.fly,1,'Max, laser','2:30'),
+        ...(w.test?[
+          X('C2','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C3','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:[
+          X('C2','Crossover Start → 5 yd Sprint','Speed / COD',3,'1/side','BW','60 s'),
+          X('C3','Decel: 10 yd → 3-Step Stop','Speed / COD',3,1,'BW','60 s')]),
+        X('D1','SL Hop → Stick','Plyo / Reactive',w.test?'2 R / 2 L':'3 R / 2 L',3,'BW','45 s'),
+        X('D2','Lateral Bound → Stick','Plyo / Reactive',w.test?2:3,'3/side','BW','45 s'),
+        X('E1','Trap Bar Deadlift, High Handles','Primary Strength',w.s,4,w.rpe,'2 min'),
+        X('E2','RFESS','Primary Strength','3 R / 2 L',6,'DB','60 s'),
+        X('F1','SL RDL','Accessory',2,'6/side','DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
+        X('F3','Pallof Press, Half-Kneeling','Accessory',2,'8/side','Band','45 s')]}]}
+    ]}))};
+};
+DS.DAISY_VALD={test_date:'2026-12-02',sl_jump_power_l:42.5,sl_jump_power_r:29.0,asy:32,asys:'L',cmj_rsimod:1.40,bw:131.2};
+DS.daisy=function(){
+  const key='ds_daisy_1202';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.programs||!window.CRX||!CRX.install)return -1;
+  if(!S.athletes.length)return -1;
+  const id='ds-daisy-hackett';
+  let a=S.athletes.find(x=>x.id===id)||DS.match('Daisy Hackett')||DS.match('Daisy');
+  const info={sport:'Field Hockey',status:'In-Season',age:'17',sex:'F',
+    goals:'Sprint mechanics (limiter is mechanics, not engine) and right-leg power. Cal field hockey commit; ice hockey now, lacrosse in spring.'};
+  const note='Cal field hockey commit. Plays ice hockey now (in-season), lacrosse in spring. Staples FH elite pilot: limiter is sprint mechanics, not engine. Lower back history: worse during field hockey season, better now. 1x/week.';
+  if(!a){
+    if(DS.deleted(id)){lsSet(key,'1');return 0;}
+    a={id,created:DS.today(),first:'Daisy',last:'Hackett',position:'',notes:note,vald:{}};
+    Object.assign(a,info);S.athletes.push(a);
+  }else{
+    if(!a.last)a.last='Hackett';
+    Object.keys(info).forEach(k=>{if(k==='status'||k==='goals'||!a[k])a[k]=info[k];});
+    if(!String(a.notes||'').includes('Cal field hockey commit'))a.notes=(a.notes?String(a.notes).trim()+'\n':'')+note;
+  }
+  if(!a.vald)a.vald={};
+  if(!a.vald.test_date||a.vald.test_date<=DS.DAISY_VALD.test_date)Object.assign(a.vald,DS.DAISY_VALD);
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-12-02'&&/^VALD 2 Dec/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-02',
+      notes:'VALD 2 Dec 2026: SL jump peak power/BM L 42.5 W/kg (100th pct, up 59%) / R 29.0 W/kg (59th pct, up 17%), asym 32% L; CMJ RSI-mod 1.40 m/s (100th pct, up 417%, likely a bad trial: recheck); BW 131.2 lb (up 1.4%).',
+      updates:{sl_jump_power_l:42.5,sl_jump_power_r:29.0,asy:32,cmj_rsimod:1.40,bw:131.2}});
+  CRX.install(a,DS.daisyProg());
+  const p=S.programs[a.id];if(p)p._llHam=DS.today();   // SL RDL already covers the long-length hamstring
+  try{
+    if(DS.today()==='2026-12-02'&&window.TD&&TD.plan&&TD.setPlan){
+      const cur=TD.plan('2026-12-02')||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+      if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,'2026-12-02');}
+    }
+  }catch(e){console.warn('[DS] daisy plan',e);}
+  lsSet(key,'1');
+  persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 /* Dec 1 (c): Ella's 10 yd 2.178 is from her Sep 20 VALD day, not Dec 1. */
 DS.ella10date=function(){
   const key='ds_ella10_date_1201';
@@ -16683,6 +16766,7 @@ DS.install=function(){
     try{const r=DS.adj1201();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201',e);}
     try{const r=DS.adj1201b();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201b',e);}
     try{const r=DS.ella10date();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella 10 date',e);}
+    try{const r=DS.daisy();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
