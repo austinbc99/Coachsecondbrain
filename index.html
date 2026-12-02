@@ -16418,6 +16418,19 @@ DS.daisyOhm=function(){
   lsSet(key,'1');persist();
   return 1;
 };
+/* Dec 2: Daisy top speed */
+DS.daisyTop=function(){
+  const key='ds_daisy_top_1202';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_daisy_1202')!=='1')return -1;
+  const a=S.athletes.find(x=>x.id==='ds-daisy-hackett')||DS.match('Daisy Hackett');if(!a){lsSet(key,'1');return 0;}
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^Top speed 2 Dec/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-02',notes:'Top speed 2 Dec 2026: 18.7 mph.',updates:{top_speed_mph:18.7}});
+  if(!a.vald)a.vald={};a.vald.top_speed_mph=18.7;
+  lsSet(key,'1');persist();
+  return 1;
+};
 /* Dec 1 (c): Ella's 10 yd 2.178 is from her Sep 20 VALD day, not Dec 1. */
 DS.ella10date=function(){
   const key='ds_ella10_date_1201';
@@ -16784,6 +16797,7 @@ DS.install=function(){
     try{const r=DS.ella10date();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella 10 date',e);}
     try{const r=DS.daisy();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy',e);}
     try{const r=DS.daisyOhm();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm',e);}
+    try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
