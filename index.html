@@ -15826,7 +15826,7 @@ DS.DAYS={
   ],
   '2026-12-03':[
     {t:'3:00',who:['Warde Lax'],note:'Team. Runs the Ludlowe Phase sheets relabeled for Warde (not loaded in Coach OS).'},
-    {t:'4:30',who:['Taryn Czick'],note:'Week 1 Day B (Thu). Fill the VALD gaps. Trap bar 3x5 @ 105 high handles, then the OVR trap bar profile.'},
+    {t:'4:30',who:['Taryn Czick'],note:'Week 1 Day B (Thu). Max V on the AssaultRunner: 10 s build, 10 s top speed. Fill the VALD gaps. Trap bar 3x5 @ 105 high handles, then the OVR trap bar profile.'},
     {t:'6:30',who:['Chloe Smith'],note:'4-week block, 3x/wk. Check which week and day she is on before starting.'},
     {t:'7:30',who:['Keira Hinton'],note:'New, age 16. VALD Dec 3: SL jump power L 32.2 / R 23.8 W/kg (26% L, R 21st pct). Squat jump RSI-mod 0.29 (6th pct) vs CMJ 0.37 (54th). BW 124 lb.'}
   ]
@@ -16445,6 +16445,29 @@ DS.daisyTop=function(){
   lsSet(key,'1');persist();
   return 1;
 };
+/* Dec 3: Taryn has no flying-20 setup: max velocity runs on the AssaultRunner
+   (10 s build, then 10 s at top speed), top mph logged in Top Speed. */
+DS.tarynTread=function(){
+  const key='ds_taryn_tread_1203';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs)return -1;
+  const a=DS.match('Taryn Czick');if(!a)return -1;
+  const p=S.programs[a.id];if(!p||!Array.isArray(p.weeks_data))return -1;
+  let n=0;
+  p.weeks_data.forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(se=>(se.exercises||[]).forEach(e=>{
+    if(!e||!/^fly\s*10\b/i.test(e.name||''))return;
+    e.name='AssaultRunner Build → Top Speed';
+    e.reps='10 s build + 10 s max';
+    e.weight='Top Speed tab';
+    if(!e.rest||/^full$/i.test(e.rest))e.rest='2:00';
+    e.cue='Log top mph';
+    n++;
+  }))));
+  if(n)p._tread1203=n;
+  lsSet(key,'1');
+  if(n)persist();
+  return n;
+};
 /* Dec 1 (c): Ella's 10 yd 2.178 is from her Sep 20 VALD day, not Dec 1. */
 DS.ella10date=function(){
   const key='ds_ella10_date_1201';
@@ -16845,6 +16868,7 @@ DS.install=function(){
     try{const r=DS.daisy();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy',e);}
     try{const r=DS.daisyOhm();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm',e);}
     try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
+    try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{const r=DS.today1203();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1203',e);}
