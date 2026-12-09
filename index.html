@@ -16476,7 +16476,7 @@ DS.keiraProg=function(){
           X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
           X('C2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:[
           X('C1','Decel: 10 yd → 3-Step Stop','Speed / COD',3,1,'BW','60 s'),
-          X('C2','Plant-and-Cut 90° → 5 yd Sprint','Speed / COD','3 R / 2 L',1,'BW','60 s')]),
+          X('C2','Backpedal 5 yd → Hip Turn → 10 yd Sprint','Speed / COD','3 R / 2 L',1,'BW','60 s')]),
         X('C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
         X('D1','Squat Jump, 3 s Pause','Plyo / Reactive',w.test?2:3,3,'BW','60 s'),
         X('D2','SL Box Jump → Stick','Plyo / Reactive','3 R / 2 L',3,'12–18 in','45 s'),
@@ -16495,16 +16495,16 @@ DS.keira=function(){
   if(!S.athletes.length)return -1;
   const id='ds-keira-hinton';
   let a=S.athletes.find(x=>x.id===id)||DS.match('Keira Hinton');
-  const info={sport:'Soccer',status:'Off-Season',age:'16',sex:'F',
+  const info={sport:'Soccer',position:'Defender',status:'Off-Season',age:'16',sex:'F',
     goals:'Right-leg power (26% L-dominant SL jump) and starting strength from a dead stop (squat jump RSI-mod 6th pct). Soccer, off-season. 1x/week.'};
-  const note='Soccer, off-season. 1x/week. Booked in Mindbody as "Keira/Stella H": Stella does not train.';
+  const note='Soccer defender, off-season. 1x/week. Booked in Mindbody as "Keira/Stella H": Stella does not train.';
   if(!a){
     if(DS.deleted(id)){lsSet(key,'1');return 0;}
     a={id,created:DS.today(),first:'Keira',last:'Hinton',position:'',dob:'2010-02-22',notes:note,vald:{}};
     Object.assign(a,info);S.athletes.push(a);
   }else{
-    Object.keys(info).forEach(k=>{if(k==='status'||k==='goals'||k==='sport'||!a[k])a[k]=info[k];});
-    if(!String(a.notes||'').includes('Soccer, off-season'))a.notes=(a.notes?String(a.notes).trim()+'\n':'')+note;
+    Object.keys(info).forEach(k=>{if(k==='status'||k==='goals'||k==='sport'||k==='position'||!a[k])a[k]=info[k];});
+    if(!String(a.notes||'').includes('off-season. 1x/week'))a.notes=(a.notes?String(a.notes).trim()+'\n':'')+note;
   }
   if(!a.vald)a.vald={};
   if(!a.vald.test_date||a.vald.test_date<=DS.KEIRA_VALD.test_date)Object.assign(a.vald,DS.KEIRA_VALD);
@@ -16525,6 +16525,25 @@ DS.keira=function(){
   persist();
   try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
   return 1;
+};
+/* Dec 9: Keira is a defender → weeks 2–3 cut drill becomes backpedal-to-sprint turns (no repeat sprints) */
+DS.keiraDef=function(){
+  const key='ds_keira_def_1209';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_keira_1209')!=='1')return -1;
+  const a=S.athletes.find(x=>x.id==='ds-keira-hinton')||DS.match('Keira Hinton');if(!a){lsSet(key,'1');return 0;}
+  a.position='Defender';
+  const p=S.programs&&S.programs[a.id];let n=0;
+  if(p&&Array.isArray(p.weeks_data)){
+    const logged=new Set((p.sessionLog||[]).map(e=>String(e.week)));
+    p.weeks_data.forEach(w=>{ if(logged.has(String(w.week)))return;
+      (w.days||[]).forEach(d=>(d.sessions||[]).forEach(se=>(se.exercises||[]).forEach(e=>{
+        if(e&&/^Plant-and-Cut 90/.test(e.name||'')){e.name='Backpedal 5 yd → Hip Turn → 10 yd Sprint';n++;}
+      })));
+    });
+  }
+  lsSet(key,'1');persist();
+  return n||1;
 };
 /* Dec 3: Taryn has no flying-20 setup: max velocity runs on the AssaultRunner
    (10 s build, then 10 s at top speed), top mph logged in Top Speed. */
@@ -16968,6 +16987,7 @@ DS.install=function(){
     try{const r=DS.daisyOhm();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm',e);}
     try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
     try{const r=DS.keira();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira',e);}
+    try{const r=DS.keiraDef();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira def',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
