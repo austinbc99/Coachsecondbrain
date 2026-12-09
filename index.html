@@ -16545,6 +16545,123 @@ DS.keiraDef=function(){
   lsSet(key,'1');persist();
   return n||1;
 };
+/* Maeve Best — Block 2 (4 wk, 1x/wk, off-season lacrosse attack), built Dec 9 2026.
+   Triphasic block (Sep 15, 8 wk) is done; Nov 10 retest numbers never reached the app → week 1 re-baselines.
+   Force-rich / expression-poor, OHM velocity-end zone (6–11 lb). SL jump 13% R-dominant (Aug) → 3 L / 2 R.
+   Lifts outside FitClub (lunges + trap bar) → FitClub stays speed-first, one main lift, low single-leg strength volume. */
+DS.maeveProg=function(){
+  const X=DS.blockX;
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,top:2,ohm:'6 / 8 / 11 lb',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7',s:4,top:3,ohm:'8 lb'},
+    {week:3,phase:'Build',rpe:'RPE 8',s:4,top:3,ohm:'11 lb'},
+    {week:4,phase:'Retest',rpe:'RPE 6',s:3,top:2,ohm:'6 / 8 / 11 lb',test:true}];
+  return {programVersion:'maeve-dec26-b2',source:'Block 2 — Short Speed + Shiftiness (4 wk, 1x/wk)',
+    goal:'Max speed over short distances for attack; faster, shiftier, safe on decel',
+    season:'Off-Season',loading:'rpe',weeks:4,
+    primaryGoals:['10 yd + 505 L/R + 10 yd sprint-to-stop baseline wk 1, retest wk 4','SL jump asym under 8% (13% R Aug 2026)','Top speed (AssaultRunner) up from wk 1','Decel knee angle visibly under 170° on film'],
+    valdFlags:['VALD Aug 2026: hop force 3644 N (74th, 2.2% asym); SL jump L 14.1 / R 16.1 cm, 13% R','Nov 10 retest not in the app: re-baseline wk 1','BW 141.3 lb'],
+    rules:['Left-side bias 3 L / 2 R on single-leg work until SL jump asym is under 8%.',
+      'Lifts outside FitClub: if she trained legs in the last 48 h, front squat drops to RPE 6 and RFESS comes out.',
+      '60-min cap; cut order: F3, D2, one set E1. Never cut B2, C1 or C3.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?'Speed Baseline + Strength':'Short Speed + COD + Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—'),
+        ...(w.test?[X('A3',w.week===1?'VALD: CMJ + SL Jump + Hop Test — Baseline':'VALD: CMJ + SL Jump + Hop Test — Retest','Movement Prep',1,'3 + 3/side + 1','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 6 / 8 / 11 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
+        ...(w.test?[
+          X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:[
+          X('C1','Crossover Start → 5 yd Sprint','Speed / COD',3,'1/side','BW','60 s'),
+          X('C2','Decel: 10 yd → 2-Step Stop','Speed / COD',3,1,'BW','60 s')]),
+        X('C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
+        X('D1','SL Hop → Stick, 2 s Hold','Plyo / Reactive',w.test?'2 L / 2 R':'3 L / 2 R',3,'BW','45 s'),
+        X('D2','Lateral Bound → Stick','Plyo / Reactive',w.test?2:3,'3/side','BW','45 s'),
+        X('E1','Front Squat','Primary Strength',w.s,3,w.rpe,'2 min'),
+        X('E2','RFESS','Primary Strength','3 L / 2 R',5,'DB','60 s'),
+        X('F1','SL RDL','Accessory','3 L / 2 R',6,'DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
+        X('F3','Nordic Hamstring Curl','Accessory',2,4,'BW','60 s')]}]}
+    ]}))};
+};
+/* Arlo Griffith — Block 2 (6 wk, 1x/wk, off-season soccer), built Dec 9 2026.
+   In-season block (Sep 15, 6 wk) is done. Elite reactive (DJ RSI 1.39, 96th) but SL concentric force 26–28th and
+   5-10-5 4.919 s lags → paused single-leg power + single-leg strength + VBT front squat. Est 1RM 133 lb (Nov 24);
+   105 × 4 at 0.63 m/s Dec 2. Even L/R (1.1%), no side bias. */
+DS.arloProg=function(){
+  const X=DS.blockX;
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,fs:'115 lb · first rep ≥ 0.55 m/s',fr:4,top:2,ohm:'20 / 30 / 40 lb',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7',s:4,fs:'120 lb · first rep ≥ 0.55 m/s',fr:4,top:3,ohm:'35 lb'},
+    {week:3,phase:'Build',rpe:'RPE 8',s:4,fs:'125 lb · first rep ≥ 0.50 m/s',fr:3,top:3,ohm:'40 lb'},
+    {week:4,phase:'Deload',rpe:'RPE 6',s:3,fs:'105 lb · first rep ≥ 0.60 m/s',fr:4,top:2,ohm:'30 lb'},
+    {week:5,phase:'Build',rpe:'RPE 8',s:4,fs:'130 lb if wk 3 first rep ≥ 0.55, else 125',fr:3,top:3,ohm:'45 lb'},
+    {week:6,phase:'Retest',rpe:'RPE 6',s:3,fs:'Profile 75 / 95 / 115 lb',fr:3,top:2,ohm:'20 / 30 / 40 lb',test:true}];
+  return {programVersion:'arlo-dec26-b2',source:'Block 2 — Single-Leg Force + COD (6 wk, 1x/wk)',
+    goal:'Single-leg concentric force up, faster 5-10-5, keep elite reactive strength',
+    season:'Off-Season',loading:'rpe',weeks:6,
+    primaryGoals:['5-10-5 under 4.919 s (Sep 15)','SL jump concentric force off the 26–28th pct','Front squat est 1RM up from 133 lb (OVR profile wk 6)','10 yd + 505 L/R baseline wk 1, retest wk 6'],
+    valdFlags:['VALD Sep 15 2026: DJ RSI 1.39 (96th); SL hop RSI 97th both; hop force 4303 N (94th)','SL jump concentric peak force L 1044 / R 1033 N (28th / 26th), asym 1.1%','Front squat est 1RM 133 lb (Nov 24); 105 × 4 at 0.63 m/s Dec 2'],
+    rules:['Front squat on OVR: stop the set at 20% velocity loss; if first rep is under the target, drop 10 lb.',
+      'Novice training age: single-leg loads move only when every rep is clean.',
+      '60-min cap; cut order: F3, one set E2, C3. Never cut B2, D1 or E1.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?'Baseline + Single-Leg Force':'Acceleration + COD + Single-Leg Force',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—'),
+        ...(w.week===6?[X('A3','VALD: SL Jump + Drop Jump + Hop Test — Retest','Movement Prep',1,'3/side + 3 + 1','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 30 / 40 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
+        ...(w.test?[
+          X('C1','5-10-5 — Test (laser, L + R start)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min')]:[
+          X('C1','Decel: 10 yd → 3-Step Stop','Speed / COD',3,1,'BW','60 s'),
+          X('C2','5-10-5 Shuttle, Low Hips','Speed / COD',3,'1/side','BW','90 s')]),
+        X('C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
+        X('D1','SL Box Jump, 2 s Pause → Stick','Plyo / Reactive',3,'3/side','12–18 in','45 s'),
+        X('D2','Seated Box Jump','Plyo / Reactive',w.test||w.week===4?2:3,3,'BW','45 s'),
+        X('E1','Front Squat (OVR)','Primary Strength',w.s,w.fr,w.fs,'2:30'),
+        X('E2','RFESS','Primary Strength',3,'6/side',w.rpe,'60 s'),
+        X('F1','SL RDL','Accessory',3,'6/side','DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',3,'20 s/side','BW','45 s'),
+        X('F3','Nordic Hamstring Curl','Accessory',2,4,'BW','60 s')]}]}
+    ]}))};
+};
+DS.dec9Blocks=function(){
+  const key='ds_dec9_blocks';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length||!S.programs||!window.CRX||!CRX.install)return -1;
+  const list=[
+    {id:'mu4cr167e70r3',name:'Maeve Best',prog:DS.maeveProg,info:{status:'Off-Season',position:'Attack'},
+     block:'Block 2 (Dec 9 2026): 4 wk, 1x/week, short speed + shiftiness. Triphasic block with Noelle finished; week 1 re-baselines (Nov 10 retest not in the app).'},
+    {id:'mu4cr167oenvt',name:'Arlo Griffith',prog:DS.arloProg,info:{status:'Off-Season'},
+     block:'Block 2 (Dec 9 2026): 6 wk, 1x/week, off-season. Single-leg force + COD + VBT front squat.'}];
+  let n=0, missing=0; const ids=[];
+  list.forEach(r=>{
+    const a=S.athletes.find(x=>x.id===r.id)||DS.match(r.name);
+    if(!a){missing++;return;}
+    Object.assign(a,r.info); a.blockContext=r.block;
+    const st=CRX.install(a,r.prog());
+    const p=S.programs[a.id]; if(p){p._llHam=DS.today();p.startDate='2026-12-09';p.currentWeek=1;}
+    if(st!=='same')n++;
+    ids.push(a.id);
+  });
+  if(missing&&!n)return -1;   // athletes not pulled yet → try again after the sync
+  try{
+    if(DS.today()==='2026-12-09'&&window.TD&&TD.plan&&TD.setPlan){
+      const cur=TD.plan('2026-12-09')||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+      let add=0; ids.forEach(id=>{if(!pi.includes(id)){pi.push(id);add++;}});
+      if(add)TD.setPlan(pi,pg,'2026-12-09');
+    }
+  }catch(e){console.warn('[DS] dec9 plan',e);}
+  lsSet(key,'1');persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return n||1;
+};
 /* Dec 3: Taryn has no flying-20 setup: max velocity runs on the AssaultRunner
    (10 s build, then 10 s at top speed), top mph logged in Top Speed. */
 DS.tarynTread=function(){
@@ -16988,6 +17105,7 @@ DS.install=function(){
     try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
     try{const r=DS.keira();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira',e);}
     try{const r=DS.keiraDef();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira def',e);}
+    try{const r=DS.dec9Blocks();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec9 blocks',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
