@@ -16450,6 +16450,22 @@ DS.daisyOhm=function(){
   lsSet(key,'1');persist();
   return 1;
 };
+/* Dec 11: Daisy OHM Constant Force ramp, 3 reps per load */
+DS.daisyOhm1211=function(){
+  const key='ds_daisy_ohm_1211';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_daisy_1202')!=='1')return -1;
+  const a=S.athletes.find(x=>x.id==='ds-daisy-hackett')||DS.match('Daisy Hackett');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^OHM Constant Force ramp 11 Dec/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-11',
+      notes:'OHM Constant Force ramp 11 Dec 2026 (3 reps each): 20 lb → 143 lb @ 9.1 mph, 154 @ 9.7, 133 @ 9.7; 40 lb → 167.5 @ 6.0, 165 @ 6.5, 170 @ 6.5; 60 lb → 191 @ 3.6, 194 @ 4.7, 200 @ 4.8. Best: 20 lb 154 lb @ 9.7 mph, 40 lb 170 @ 6.5, 60 lb 200 @ 4.8 (Dec 2: 144 @ 6.0, 151 @ 5.1, 174 @ 5.4).',
+      updates:{ohm_cf20:154,ohm_cf40:170,ohm_cf60:200,ohm_cf20_mph:9.7,ohm_cf40_mph:6.5,ohm_cf60_mph:4.8}});
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,{ohm_cf20:154,ohm_cf40:170,ohm_cf60:200,ohm_cf20_mph:9.7,ohm_cf40_mph:6.5,ohm_cf60_mph:4.8,ohm_cf_date:'2026-12-11'});
+  lsSet(key,'1');persist();
+  return 1;
+};
 /* Dec 2: Daisy top speed */
 DS.daisyTop=function(){
   const key='ds_daisy_top_1202';
@@ -17312,6 +17328,7 @@ DS.install=function(){
     try{const r=DS.daisy();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy',e);}
     try{const r=DS.daisyOhm();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm',e);}
     try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
+    try{const r=DS.daisyOhm1211();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm 1211',e);}
     try{const r=DS.keira();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira',e);}
     try{const r=DS.keiraDef();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira def',e);}
     try{const r=DS.dec9Blocks();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec9 blocks',e);}
