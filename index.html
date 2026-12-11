@@ -16416,6 +16416,24 @@ DS.daisy=function(){
   try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
   return 1;
 };
+/* Dec 11: Daisy missing on the iPad although her Dec 2 setup flag is set → put her back
+   (athlete, VALD/OHM/top-speed notes, Block 1), clearing any delete marker so a sync can't remove her again. */
+DS.daisyRestore=function(){
+  const key='ds_daisy_restore_1211';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length||!S.programs||!window.CRX||!CRX.install)return -1;
+  const id='ds-daisy-hackett';
+  if(S.athletes.some(a=>a.id===id)||DS.match('Daisy Hackett')){lsSet(key,'1');return 0;}
+  ['ds_daisy_1202','ds_daisy_ohm_1202','ds_daisy_top_1202'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+  try{const del=S.meta&&S.meta.del;if(del)Object.keys(del).forEach(K=>{if(del[K]&&del[K][id])delete del[K][id];});}catch(e){}
+  const r=DS.daisy();if(r<0)return -1;
+  DS.daisyOhm();DS.daisyTop();
+  try{const now=Date.now(),ts=(S.meta=S.meta||{v:1,ts:{},del:{}}).ts=(S.meta.ts||{});
+    ['athletes','programs','sessions'].forEach(K=>{(ts[K]=ts[K]||{})[id]=now;});}catch(e){}
+  lsSet(key,'1');persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 /* Dec 2: Daisy's week 1 OHM Constant Force ramp (20 / 40 / 60 lb) */
 DS.daisyOhm=function(){
   const key='ds_daisy_ohm_1202';
@@ -17290,6 +17308,7 @@ DS.install=function(){
     try{const r=DS.adj1201();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201',e);}
     try{const r=DS.adj1201b();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] adj 1201b',e);}
     try{const r=DS.ella10date();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella 10 date',e);}
+    try{const r=DS.daisyRestore();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy restore',e);}
     try{const r=DS.daisy();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy',e);}
     try{const r=DS.daisyOhm();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy ohm',e);}
     try{const r=DS.daisyTop();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] daisy top',e);}
