@@ -16662,6 +16662,165 @@ DS.dec9Blocks=function(){
   try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
   return n||1;
 };
+/* Ella Grove + Remi Rutstein — group "Ella & Remi", soccer, Block 1 (4 wk, 1x/wk), built Dec 11 2026 from VALD Dec 11.
+   One shared session; B (speed/OHM) and D (plyo) are set per athlete.
+   Ella: 10 yd 1.948, 5-10-5 5.066, hop 3414 N (67th) asym 11% L → acceleration + right-biased single-leg hops.
+   Remi: 10 yd 1.953, 5-10-5 5.414 (COD is the limiter), hop 3088 N (50th) 2% R → extra 505 + lateral plyos.
+   10 yd + 5-10-5 already tested Dec 11 → week 1 baselines 505, sprint-to-stop, OHM ramp and top speed only. */
+DS.ERW=[
+  {week:1,phase:'Baseline',rpe:'RPE 6',s:3,top:2,test:true},
+  {week:2,phase:'Build',rpe:'RPE 7',s:3,top:3,rs:6},
+  {week:3,phase:'Build',rpe:'RPE 8',s:4,top:3,rs:8},
+  {week:4,phase:'Retest',rpe:'RPE 6',s:3,top:2,test:true}];
+DS.erProg=function(who){
+  const X=DS.blockX, E=who==='ella';
+  const ohm=E?{2:'35 lb',3:'40 lb'}:{2:'30 lb',3:'35 lb'};
+  return {programVersion:(E?'ellag':'remi')+'-dec26-b1',
+    source:'Block 1 — Acceleration + Decel + COD, group with '+(E?'Remi':'Ella')+' (4 wk, 1x/wk)',
+    goal:E?'Faster first 10 yd and even single-leg hops for soccer':'Faster cuts and decel (5-10-5) for soccer',
+    season:'Off-Season',loading:'rpe',weeks:4,group:'Ella & Remi',
+    primaryGoals:E?['10 yd under 1.948 s (Dec 11)','Hop test asym under 8% (11% L Dec 11)','505 L/R + 10 yd sprint-to-stop baseline wk 1, retest wk 4','Top speed (AssaultRunner) baseline wk 1, retest wk 4']
+                  :['5-10-5 under 5.414 s (Dec 11)','10 yd under 1.953 s (Dec 11)','505 L/R + 10 yd sprint-to-stop baseline wk 1, retest wk 4','Top speed (AssaultRunner) baseline wk 1, retest wk 4'],
+    valdFlags:E?['VALD Dec 11 2026: 10 yd 1.948 s; 5-10-5 5.066 s','Hop test 3414 N (67th), asym 11% L','SL jump power L 27.2 / R 27.2 W/kg (48th / 49th), asym 0.2%','CMJ RSI-mod 0.40 m/s (64th); BW 114.4 lb']
+               :['VALD Dec 11 2026: 10 yd 1.953 s; 5-10-5 5.414 s','Hop test 3088 N (50th), asym 2% R','SL jump power L 27.5 / R 26.3 W/kg (51st / 41st), asym 4.5% L','CMJ RSI-mod 0.37 m/s (57th); BW 110.9 lb'],
+    rules:[...(E?['Right-side bias 3 R / 2 L on single-leg hops until hop test asym is under 8%.']:[]),
+      'Novice training age: goblet squat and RFESS load moves only when every rep is clean.',
+      'Not the day before a game. 60-min cap; cut order: G1, F3, one set E2. Never cut B2, C1 or E1.'],
+    weeks_data:DS.ERW.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?(w.week===1?'Game-Speed Baseline + Strength':'Retest + Strength'):'Acceleration + Decel + COD + Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—'),
+        ...(w.week===4?[X('A3','VALD: CMJ + SL Jump + Hop Test — Retest','Movement Prep',1,'3 + 3/side + 1','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.week===4?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.week===4?'Max':'BW',w.week===4?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 30 / 40 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.test?'20 / 30 / 40 lb':ohm[w.week],w.test?'2 min':'90 s'),
+        ...(w.test?[]:[E?X('B4','Push-Up Start 10 yd','Speed / COD',3,1,'BW','60 s')
+                        :X('B4','505 (L + R turn)','Speed / COD',2,'1/side','Max','90 s')]),
+        ...(w.week===1?[
+          X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:
+          w.week===4?[
+          X('C1','5-10-5 — Test (laser, L + R start)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C3','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:[
+          X('C1','Decel: 10 yd → 3-Step Stop','Speed / COD',3,1,'BW','60 s'),
+          X('C2','Plant-and-Cut 90° → 5 yd Sprint','Speed / COD',3,'1/side','BW','60 s')]),
+        X(w.week===4?'C4':'C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
+        ...(E?[
+          X('D1','SL Hop → Stick','Plyo / Reactive',w.test?'2 R / 2 L':'3 R / 2 L',3,'BW','45 s'),
+          X('D2','Pogo Hops','Plyo / Reactive',w.test?2:3,10,'BW','45 s')]:[
+          X('D1','Lateral Bound → Stick','Plyo / Reactive',w.test?2:3,'3/side','BW','45 s'),
+          X('D2','Pogo Hops','Plyo / Reactive',w.test?2:3,10,'BW','45 s')]),
+        X('E1','Goblet Squat','Primary Strength',w.s,6,w.rpe,'90 s'),
+        X('E2','RFESS',  'Primary Strength',3,'6/side',w.week===1?'BW':'DB, '+w.rpe,'60 s'),
+        X('F1','SL RDL','Accessory',2,'6/side','DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
+        X('F3','Nordic Hamstring, Band-Assisted','Accessory',2,4,'Assist as needed','60 s'),
+        ...(w.rs?[X('G1','Repeat Sprint 20 yd','Conditioning',1,w.rs+' × 20 yd','Max','20 s between reps')]:[])]}]}
+    ]}))};
+};
+/* Maria Barrios — Block 1 (4 wk, 1x/wk, off-season soccer), built Dec 11 2026 from VALD report Dec 11.
+   Force-rich (hop 5083 N, 98th), expression-poor (CMJ RSI-mod 0.28, 23rd) → fast-contact plyos + trap bar jump, no heavy max-strength push.
+   SL jump L 28.9 (58th) / R 24.7 (27th), 15% L → right-biased single-leg work.
+   Nov assessment: good start, flat-footed on steps 4–5, then overstrides → mini-hurdle accel-to-upright runs every week. */
+DS.mariaProg=function(){
+  const X=DS.blockX;
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,top:2,mh:2,ohm:'20 / 40 / 60 lb',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7',s:4,top:3,mh:3,ohm:'45 lb',rs:6},
+    {week:3,phase:'Build',rpe:'RPE 8',s:4,top:3,mh:4,ohm:'50 lb',rs:8},
+    {week:4,phase:'Retest',rpe:'RPE 6',s:3,top:2,mh:2,ohm:'20 / 40 / 60 lb',test:true}];
+  return {programVersion:'maria-dec26-b1',source:'Block 1 — Reactive Strength + Accel Mechanics (4 wk, 1x/wk)',
+    goal:'Turn her force into speed: faster ground contacts, cleaner steps 4–5, right-leg power for soccer',
+    season:'Off-Season',loading:'rpe',weeks:4,
+    primaryGoals:['CMJ RSI-mod up from 0.28 (23rd pct)','SL jump asym under 10% (15% L; R 24.7 W/kg, 27th pct)','10 yd under 1.896 s and 5-10-5 under 4.923 s at wk 4 retest','505 L/R + 10 yd sprint-to-stop + top speed baseline wk 1, retest wk 4'],
+    valdFlags:['VALD report Dec 11 2026: hop test 5083 N (98th), asym 9.2% L','CMJ RSI-mod 0.28 m/s (23rd): force-rich, expression-poor','SL jump power L 28.9 / R 24.7 W/kg (58th / 27th), asym 15% L','10 yd 1.896 s; 5-10-5 4.923 s; BW 156.6 lb'],
+    rules:['Right-side bias 3 R / 2 L on single-leg work until SL jump asym is under 10%.',
+      'Plyos are fast-contact: end the set when contacts get slow or loud.',
+      'Not the day before a game. 60-min cap; cut order: G1, F3, D3. Never cut B2, B4, D1 or E1.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?(w.week===1?'Game-Speed Baseline + Reactive':'Retest + Reactive'):'Accel Mechanics + Reactive + Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—'),
+        ...(w.week===4?[X('A3','VALD: CMJ + SL Jump + Hop Test — Retest','Movement Prep',1,'3 + 3/side + 1','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.week===4?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.week===4?'Max':'BW',w.week===4?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
+        X('B4','Mini-Hurdle Run, Accel → Upright (20 yd)','Speed / COD',w.mh,1,'BW','90 s'),
+        ...(w.week===1?[
+          X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:
+          w.week===4?[
+          X('C1','5-10-5 — Test (laser, L + R start)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C2','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
+          X('C3','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:[
+          X('C1','Decel: 10 yd → 3-Step Stop','Speed / COD',3,1,'BW','60 s'),
+          X('C2','Plant-and-Cut 90° → 5 yd Sprint','Speed / COD',3,'1/side','BW','60 s')]),
+        X(w.week===4?'C4':'C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
+        X('D1','Pogo Hops','Plyo / Reactive',3,10,'BW','45 s'),
+        X('D2','Hurdle Hop, Continuous','Plyo / Reactive',w.test?2:3,4,'12 in','60 s'),
+        X('D3','SL Hop → Stick','Plyo / Reactive',w.test?'2 R / 2 L':'3 R / 2 L',3,'BW','45 s'),
+        X('E1','Trap Bar Jump','Primary Strength',w.s,3,'20–30% BW','90 s'),
+        X('E2','RFESS','Primary Strength','3 R / 2 L',6,'DB, '+w.rpe,'60 s'),
+        X('F1','SL RDL','Accessory','3 R / 2 L',6,'DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
+        X('F3','Nordic Hamstring Curl','Accessory',2,4,'BW','60 s'),
+        ...(w.rs?[X('G1','Repeat Sprint 20 yd','Conditioning',1,w.rs+' × 20 yd','Max','20 s between reps')]:[])]}]}
+    ]}))};
+};
+DS.DEC11={
+  ella:{id:'ds-ella-grove',first:'Ella',last:'Grove',match:['Ella Grove'],dob:'2012-03-08',age:'14',bw:114.4,
+    v:{test_date:'2026-12-11',sprint_10yd:1.948,pro_agility:5.066,sl_jump_power_l:27.2,sl_jump_power_r:27.2,asy:0.2,asys:'R',hop_force:3414,hop_asy:11,hop_asys:'L',cmj_rsimod:0.40,bw:114.4},
+    note:'VALD 11 Dec 2026: 10 yd 1.948 s; 5-10-5 5.066 s; SL jump peak power/BM L 27.2 W/kg (48th) / R 27.2 (49th), asym 0.2% R; hop test 3414 N (67th), asym 11% L; CMJ RSI-mod 0.40 m/s (64th); BW 114.4 lb.',
+    goals:'Faster first 10 yd and even single-leg hops for soccer. Trains with Remi (group "Ella & Remi"), 1x/week.'},
+  remi:{id:'ds-remi-rutstein',first:'Remi',last:'Rutstein',match:['Remi Rutstein','Remi'],dob:'2012-02-03',age:'14',bw:110.9,
+    v:{test_date:'2026-12-11',sprint_10yd:1.953,pro_agility:5.414,sl_jump_power_l:27.5,sl_jump_power_r:26.3,asy:4.5,asys:'L',hop_force:3088,hop_asy:2,hop_asys:'R',cmj_rsimod:0.37,bw:110.9},
+    note:'VALD 11 Dec 2026: 10 yd 1.953 s; 5-10-5 5.414 s; SL jump peak power/BM L 27.5 W/kg (51st) / R 26.3 (41st), asym 4.5% L; hop test 3088 N (50th), asym 2% R; CMJ RSI-mod 0.37 m/s (57th); BW 110.9 lb.',
+    goals:'Faster cuts and decel (5-10-5 is the limiter) for soccer. Trains with Ella G (group "Ella & Remi"), 1x/week.'},
+  maria:{id:'ds-maria-barrios',first:'Maria',last:'Barrios',match:['Maria Barrios','Maria'],dob:'2009-02-02',age:'17',bw:156.6,
+    v:{test_date:'2026-12-11',sprint_10yd:1.896,pro_agility:4.923,sl_jump_power_l:28.9,sl_jump_power_r:24.7,asy:15,asys:'L',hop_force:5083,hop_asy:9.2,hop_asys:'L',cmj_rsimod:0.28,bw:156.6},
+    note:'VALD report 11 Dec 2026: 10 yd 1.896 s; 5-10-5 4.923 s; hop test 5083 N (98th), asym 9.2% L; SL jump peak power/BM L 28.9 W/kg (58th) / R 24.7 (27th), asym 15% L; CMJ RSI-mod 0.28 m/s (23rd); BW 156.6 lb.',
+    goals:'Turn her force into speed: faster contacts, cleaner steps 4–5 (flat-footed, then overstrides), right-leg power. Soccer, 1x/week.'}};
+DS.dec11=function(){
+  const key='ds_dec11_new';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length||!S.programs||!window.CRX||!CRX.install)return -1;
+  const mk={ella:()=>DS.erProg('ella'),remi:()=>DS.erProg('remi'),maria:DS.mariaProg};
+  const ids={};
+  Object.keys(DS.DEC11).forEach(k=>{
+    const r=DS.DEC11[k];
+    let a=S.athletes.find(x=>x.id===r.id);
+    for(const n of r.match){if(a)break;a=DS.match(n);}
+    const info={sport:'Soccer',status:'Off-Season',age:r.age,sex:'F',goals:r.goals};
+    if(!a){
+      if(DS.deleted(r.id))return;
+      a={id:r.id,created:DS.today(),first:r.first,last:r.last,position:'',dob:r.dob,notes:'',vald:{}};
+      Object.assign(a,info);S.athletes.push(a);
+    }else{
+      if(!a.last)a.last=r.last;if(!a.dob)a.dob=r.dob;
+      Object.keys(info).forEach(k2=>{if(k2==='status'||k2==='goals'||k2==='sport'||!a[k2])a[k2]=info[k2];});
+    }
+    if(!a.vald)a.vald={};
+    if(!a.vald.test_date||a.vald.test_date<=r.v.test_date)Object.assign(a.vald,r.v);
+    if(!S.sessions[a.id])S.sessions[a.id]=[];
+    if(!S.sessions[a.id].some(s=>s.date==='2026-12-11'&&/^VALD (report )?11 Dec/.test(s.notes||'')))
+      S.sessions[a.id].push({date:'2026-12-11',notes:r.note,updates:Object.assign({},r.v)});
+    CRX.install(a,mk[k]());
+    const p=S.programs[a.id];if(p)p._llHam=DS.today();   // SL RDL covers the long-length hamstring
+    ids[k]=a.id;
+  });
+  if(ids.ella&&ids.remi){
+    if(!Array.isArray(S.groups))S.groups=[];
+    const pair=[ids.ella,ids.remi];
+    let g=S.groups.find(x=>low(x.name)==='ella & remi'||pair.every(id=>(x.athIds||[]).includes(id)));
+    const gn='Soccer, 1x/week. Shared session; B (speed/OHM) and D (plyo) blocks set per athlete. Tested Dec 11 2026.';
+    if(!g)S.groups.push({id:'ds-grp-ella-remi',name:'Ella & Remi',athIds:pair,notes:gn,created:DS.today()});
+    else{g.athIds=[...new Set((g.athIds||[]).concat(pair))];if(!g.notes)g.notes=gn;}
+  }
+  lsSet(key,'1');persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 /* Dec 3: Taryn has no flying-20 setup: max velocity runs on the AssaultRunner
    (10 s build, then 10 s at top speed), top mph logged in Top Speed. */
 DS.tarynTread=function(){
@@ -17106,6 +17265,7 @@ DS.install=function(){
     try{const r=DS.keira();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira',e);}
     try{const r=DS.keiraDef();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] keira def',e);}
     try{const r=DS.dec9Blocks();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec9 blocks',e);}
+    try{const r=DS.dec11();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec11 new',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
