@@ -16784,6 +16784,28 @@ DS.dec11b=function(){
   if(n)persist();
   return n?1:0;
 };
+/* Dec 13: Maria's sprint tests are already done → week 1 is a training week (no 505 / sprint-to-stop tests, no OHM ramp).
+   Swaps week 1 in an installed program only if nothing has been logged in week 1 yet. */
+DS.mariaW1=function(){
+  const key='ds_maria_w1_1213';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs)return -1;
+  if(lsGet('ds_dec11_new')!=='1')return -1;
+  const p=S.programs['ds-maria-barrios'];
+  if(!p||p.programVersion!=='maria-dec26-b1'){lsSet(key,'1');return 0;}
+  const W=p.weeks_data||[],i=W.findIndex(w=>String(w.week)==='1');
+  if(i<0){lsSet(key,'1');return 0;}
+  if(W[i].phase==='Build-In'){lsSet(key,'1');return 0;}          // fresh install already has it
+  const logged=o=>o&&o.wk1&&Object.keys(o.wk1).length;
+  if(logged(p.actuals)||logged(p.done)){lsSet(key,'1');return 0;} // she already trained week 1: leave it
+  const nw=DS.mariaProg().weeks_data[0];
+  W[i]=JSON.parse(JSON.stringify(nw));
+  if(!Array.isArray(p.adjustLog))p.adjustLog=[];
+  p.adjustLog.push({date:'2026-12-13',from:'2026-12-13',summary:'Sprint tests already done: week 1 is a training week.',
+    changes:['W1: 505 test, sprint-to-stop test and OHM ramp out','W1: OHM Constant Force Sprint 10 yd 4 × 1 @ 40 lb, Decel 10 yd → 3-Step Stop 3 × 1, Plant-and-Cut 90° → 5 yd Sprint 3 × 1/side in']});
+  lsSet(key,'1');persist();
+  return 1;
+};
 /* Maria Barrios — Block 1 (4 wk, 1x/wk, off-season soccer), built Dec 11 2026 from VALD report Dec 11.
    Force-rich (hop 5083 N, 98th), expression-poor (CMJ RSI-mod 0.28, 23rd) → fast-contact plyos + trap bar jump, no heavy max-strength push.
    SL jump L 28.9 (58th) / R 24.7 (27th), 15% L → right-biased single-leg work.
@@ -16791,7 +16813,7 @@ DS.dec11b=function(){
 DS.mariaProg=function(){
   const X=DS.blockX;
   const W=[
-    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,top:2,mh:2,ohm:'20 / 40 / 60 lb',test:true},
+    {week:1,phase:'Build-In',rpe:'RPE 6',s:3,top:2,mh:2,ohm:'40 lb'},
     {week:2,phase:'Build',rpe:'RPE 7',s:4,top:3,mh:3,ohm:'45 lb',rs:6},
     {week:3,phase:'Build',rpe:'RPE 8',s:4,top:3,mh:4,ohm:'50 lb',rs:8},
     {week:4,phase:'Retest',rpe:'RPE 6',s:3,top:2,mh:2,ohm:'20 / 40 / 60 lb',test:true}];
@@ -16812,7 +16834,7 @@ DS.mariaProg=function(){
         X('B2',w.week===4?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.week===4?'Max':'BW',w.week===4?'2 min':'60 s'),
         X('B3',w.test?'OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
         X('B4','Mini-Hurdle Run, Accel → Upright (20 yd)','Speed / COD',w.mh,1,'BW','90 s'),
-        ...(w.week===1?[
+        ...(w.week===1&&w.test?[
           X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min'),
           X('C2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s')]:
           w.week===4?[
@@ -17334,6 +17356,7 @@ DS.install=function(){
     try{const r=DS.dec9Blocks();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec9 blocks',e);}
     try{const r=DS.dec11();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec11 new',e);}
     try{const r=DS.dec11b();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec11b ella remi',e);}
+    try{const r=DS.mariaW1();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria w1',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
