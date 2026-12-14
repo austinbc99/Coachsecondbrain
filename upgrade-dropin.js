@@ -154,4 +154,57 @@ UP.runAll=function(){
   if(n)persist();
   return n;
 };
+/* Retest days: tests go first (right after movement prep), while the athlete is fresh.
+   Test groups move as one unit; the session's letters are reassigned in the new order so the
+   sheet still reads A, B, C… Only retest weeks with nothing logged change. */
+const TEST=/test|vald|laser|best of|film|sweep|ramp/i;
+const STD=/5-10-5|\b505\b|pro agility|sprint-to-stop|^10 yd sprint$|^fly 10\b/i;   // standard test drills: tests on a retest day
+const PREP=/wall drive|march|a-skip|skip|dribble|ankling/i;
+UP.retestFirst=function(p){
+  const wd=p.weeks_data||[];let moved=0;
+  const logged=n=>[p.actuals,p.done].some(o=>o&&o['wk'+n]&&Object.keys(o['wk'+n]).length);
+  wd.forEach(w=>{
+    if(!/retest/i.test(w.phase||'')||logged(w.week))return;
+    (w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>{
+      const ex=s.exercises||[];
+      const gk=e=>{const m=/^([A-Z])\d+$/.exec(e.pair||'');return m?m[1]:'~'+e.name;};
+      const groups=[];const byKey={};
+      ex.forEach(e=>{const k=gk(e);if(!byKey[k]){byKey[k]={k,items:[]};groups.push(byKey[k]);}byKey[k].items.push(e);});
+      const prep=groups.filter(g=>g.items.every(e=>e.block==='Movement Prep'));
+      const rest=groups.filter(g=>!prep.includes(g));
+      const sp=e=>e.block==='Speed / COD'||e.block==='Plyo / Reactive';
+      const tst=e=>sp(e)&&(TEST.test(e.name||'')||STD.test(e.name||''));
+      const prepD=e=>PREP.test(e.name||'');
+      // a test group: at least one test, the rest are tests or prep drills (wall drive, skips…)
+      const isT=g=>g.items.some(tst)&&g.items.every(e=>tst(e)||prepD(e));
+      const tests=rest.filter(isT),train=rest.filter(g=>!isT(g));
+      if(!tests.length||!train.length)return;
+      const firstTrain=rest.findIndex(g=>!isT(g)), lastTest=rest.map(isT).lastIndexOf(true);
+      if(lastTest<firstTrain)return;                       // already first
+      const order=tests.concat(train);
+      const letters=rest.map(g=>g.k).filter(k=>/^[A-Z]$/.test(k)).sort();
+      let li=0;const map={};
+      order.forEach(g=>{if(/^[A-Z]$/.test(g.k))map[g.k]=letters[li++];});
+      order.forEach(g=>g.items.forEach(e=>{const m=/^([A-Z])(\d+)$/.exec(e.pair||'');if(m)e.pair=map[m[1]]+m[2];}));
+      s.exercises=[].concat(...prep.map(g=>g.items),...order.map(g=>g.items));
+      moved++;
+    }));
+  });
+  return moved;
+};
+UP.runRetest=function(){
+  const key='up_retest_1214';
+  if(lsGet(key)==='1')return 0;
+  if(typeof S!=='object'||!S||!S.programs||!Array.isArray(S.athletes)||!S.athletes.length)return -1;
+  let n=0;
+  Object.keys(S.programs).forEach(id=>{
+    const p=S.programs[id];if(!p||UP.SKIP.test(p.programVersion||''))return;
+    const m=UP.retestFirst(p);if(!m)return;
+    if(!Array.isArray(p.adjustLog))p.adjustLog=[];
+    p.adjustLog.push({date:'2026-12-14',from:'2026-12-14',summary:'Retest days: tests moved to the start of the session ('+m+' session'+(m>1?'s':'')+').',changes:['Tests run right after movement prep, before any training; letters reassigned in the new order']});
+    n++;
+  });
+  lsSet(key,'1');if(n)persist();
+  return n;
+};
 })();
