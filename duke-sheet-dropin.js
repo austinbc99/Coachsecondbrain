@@ -5,7 +5,7 @@
    bottom. Plain: no branding, no cues or why-text on the sheet.
    Overrides PB.printProgram; DUKE.html() is pure so it can be tested outside the app. */
 (function(){
-const DUKE=window.DUKE={ver:'1.0'};
+const DUKE=window.DUKE={ver:'1.1'};
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const key=n=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
 const PER_PAGE=4;
@@ -78,7 +78,9 @@ function page(p,name,weeks,di,si,pageNo,pages){
     +'<div class="day"><b>'+esc(day)+'</b>'+esc(sessTitle(weeks,di,si))+(pages>1?'<i>Page '+pageNo+' of '+pages+'</i>':'')+'</div></header>'
     +(warmLine?'<div class="warm"><b>Warm-up / movement prep</b>'+warmLine+'</div>':'')
     +'<table><thead><tr><th class="ord" rowspan="2"></th><th class="exh" rowspan="2">Exercise</th><th class="rest" rowspan="2">Rest</th>'+wkHead+'</tr>'
-    +'<tr>'+subHead+'</tr></thead><tbody>'+body+'</tbody></table>'
+    +'<tr>'+subHead+'</tr></thead><tbody>'
+    +'<tr class="chk"><td class="ord"></td><td class="exn">Check-in</td><td class="rest"></td>'+weeks.map(()=>'<td colspan="'+cols+'">Sleep ____ h &nbsp; BW ____ lb</td>').join('')+'</tr>'
+    +body+'</tbody></table>'
     +'<footer><div class="rpe"><b>RPE</b>'+RPE.map(x=>'<span><em>'+x[0]+'</em>'+x[1]+'</span>').join('')
     +'<span class="tip">Last set of each lift at RPE 7–8</span></div>'
     +((p.rules||[]).length?'<div class="rules"><b>Rules</b>'+p.rules.map(esc).join('<br>')+'</div>':'')
@@ -107,7 +109,7 @@ DUKE.css=function(){return ''
   +'td.c{text-align:center;font-size:8px;} td.ld{font-size:7.5px;} td.wt{width:30px;background:#fff;}'
   +'thead th.wt{background:#bdbdbd;} td.off{color:#999;background:#f2f2f2;}'
   +'tr.band td{background:#e6e6e6;font-weight:700;font-size:7px;letter-spacing:1.6px;text-transform:uppercase;padding:1px 6px;}'
-  +'tbody tr{height:17px;}'
+  +'tbody tr{height:17px;} tr.chk td{font-size:7.5px;color:#333;text-align:center;} tr.chk td.exn{text-align:left;}'
   +'footer{display:flex;gap:10px;margin-top:7px;font-size:7.5px;}'
   +'.rpe{flex:1.2;border:1.5px solid #111;padding:4px 6px;display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;}'
   +'.rpe b,.rules b{display:block;width:100%;font-size:7.5px;letter-spacing:1.4px;text-transform:uppercase;}'
