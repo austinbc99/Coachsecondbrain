@@ -133,7 +133,7 @@ UP.upgrade=function(p,opts){
   return stats;
 };
 
-UP.SKIP=/^(maria-dec26-b1v2|austin-)/;
+UP.SKIP=/^(maria-dec26-b1v2|gracie-|miaf-|austin-)/;
 UP.runAll=function(){
   const key='up_college_1214';
   if(lsGet(key)==='1')return 0;

@@ -16863,6 +16863,223 @@ DS.mariaOhmRule=function(){
   if(r&&!p.rules.some(x=>/^OHM load:/.test(x))){p.rules.splice(Math.max(0,p.rules.length-1),0,r);persist();lsSet(key,'1');return 1;}
   lsSet(key,'1');return 0;
 };
+/* Gracie Wells — Winter-break block (4 wk, 2x/wk; Day A only if 1x), built Dec 14 2026 from today's retest.
+   Home from Mount Union lacrosse; fall knee issue (participation as tolerated), re-entry Nov 23.
+   Squat jump RSI-mod 0.90 (95th) but drop jump RSI 0.47 (15th) and CMJ RSI-mod 0.33 (39th, down 22%) → strong from
+   a dead stop, little reactive/elastic ability → progressive reactive work (pogos → drop-to-stick → drop jump).
+   SL jump R 23.8 W/kg (22nd) vs L 29.3 (61st), 19% L; SL hop RSI R 0.75 vs L 0.91, 18% L → 3 R / 2 L.
+   Week 1 Day A = today (tests already done), week 4 Day A = retest, tests first. */
+DS.gracieProg=function(){
+  const X=DS.blockX;
+  const T=(e,t)=>{e.tempo=t;return e;};
+  const POST='Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Soleus Wall Stretch 30 s/side';
+  const W=[
+    {week:1,phase:'Retest + Base',rpe:'RPE 6',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7'},
+    {week:3,phase:'Build',rpe:'RPE 8'},
+    {week:4,phase:'Retest',rpe:'RPE 6',test:true}];
+  const dayA=(w,k)=>{
+    const ex=[X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+              X('A2','Knee Check + Spanish Squat Iso','Movement Prep',2,'30 s','Band','30 s')];
+    if(w.test){
+      ex.push(X('B1',k===0?'VALD Retest (done 12/14)':'VALD Retest: CMJ, SJ, Drop Jump, SL Jump, SL Hop','Speed / COD',1,'Battery','BW','—'),
+              X('B2',k===0?'10 yd Sprint — Test (1.933 s)':'10 yd Sprint — Test (laser)','Speed / COD',3,1,'Max','2 min'),
+              X('B3',k===0?'5-10-5 — Test (5.085 s)':'5-10-5 — Test','Speed / COD',2,1,'Max','2 min'));
+    }else{
+      ex.push(X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+              X('B2','Falling Start 10 yd','Speed / COD',k===1?4:5,1,'Max','60 s'),
+              X('B3','OHM Constant Force Sprint 10 yd','Speed / COD',k===1?3:4,1,k===1?'30 lb':'35 lb','90 s'));
+    }
+    const C=[['Pogo Hops','2','10','BW'],['Pogo Hops','3','12','BW'],['Mini-Hurdle Hops','3','5','6 in'],['Pogo Hops','2','10','BW']][k];
+    const C2=[['Snap-Down → Stick','2','4','BW'],['Drop to Stick','3','4','12 in'],['Drop Jump','3','3','12 in'],['Drop to Stick','2','3','12 in']][k];
+    ex.push(X('C1',C[0],'Plyo / Reactive',C[1],C[2],C[3],'60 s'),
+            X('C2',C2[0],'Plyo / Reactive',C2[1],C2[2],C2[3],'60 s'),
+            X('D1','Forward Med Ball Scoop Toss','Throw / Power',k===0||k===3?2:3,3,'6 lb','45 s'),
+            T(X('E1','Trap Bar Deadlift','Primary Strength',k===0||k===3?3:4,k===2?4:5,w.rpe,'2 min'),'2/0/X'),
+            T(X('E2','RFESS','Primary Strength','3 R / 2 L',k===2?5:6,'DB · '+w.rpe,'60 s'),'3/0/X'),
+            X('F1','Nordic Hamstring Curl, Assisted','Accessory',2,[3,4,5,3][k],'Band','60 s'),
+            X('F2','SL Calf Raise','Accessory',2,'12/side','BW','30 s'),
+            X('G1',POST,'Post Work',1,'4 min','BW','—'));
+    return ex;
+  };
+  const dayB=(w,k)=>{
+    const ex=[X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+              X('A2','Knee Check + Spanish Squat Iso','Movement Prep',2,'30 s','Band','30 s'),
+              X('B1','A-Skip','Speed / COD',2,'10 yd','BW','30 s'),
+              X('B2',k===2?'Decel: 15 yd → 3-Step Stop':'Decel: 10 yd → 3-Step Stop','Speed / COD',[3,3,4,2][k],1,'BW','60 s'),
+              X('B3','45° Plant and Cut off 5 yd','Speed / COD',k===3?'2 R / 2 L':'3 R / 2 L',1,'BW','60 s'),
+              X('C1','Lateral Bound → Stick','Plyo / Reactive','3 R / 2 L',[3,3,4,2][k],'BW','45 s'),
+              X('C2',k>=2?'SL Hop → Stick, Continuous x2':'SL Hop → Stick','Plyo / Reactive','3 R / 2 L',3,'BW','45 s'),
+              X('D1','Rotational Med Ball Scoop Toss','Throw / Power',k===1||k===2?3:2,'3/side','6 lb','45 s'),
+              T(X('E1','Goblet Box Squat','Primary Strength',k===0||k===3?3:4,k===2?5:6,'DB · '+w.rpe,'90 s'),'3/0/X'),
+              T(X('E2','SL RDL','Primary Strength','3 R / 2 L',6,'DB · '+w.rpe,'60 s'),'3/1/0'),
+              X('F1','Hip Thrust','Accessory',3,[10,8,8,8][k],'BB','60 s'),
+              X('F2','Copenhagen Plank, Short Lever','Accessory',2,['15 s/side','20 s/side','25 s/side','15 s/side'][k],'BW','45 s'),
+              X('G1',POST,'Post Work',1,'4 min','BW','—')];
+    return ex;
+  };
+  return {programVersion:'gracie-dec26-b1',source:'Winter Break Block — Reactive + Right-Leg Power (4 wk, 2x/wk)',
+    goal:'Get her reactive ability back (drop jump, CMJ) and close the right-leg gap before she goes back to Mount Union',
+    season:'Off-Season',loading:'rpe',weeks:4,
+    primaryGoals:['Drop jump RSI up from 0.47 (15th pct)','CMJ RSI-mod back to 0.42+ (0.33 today, down 22%)','SL jump asym under 10% (19% L; R 23.8 W/kg, 22nd pct)','10 yd 1.933 s and 5-10-5 5.085 s: retest wk 4'],
+    valdFlags:['Squat jump RSI-mod 0.90 m/s (95th) vs drop jump RSI 0.47 (15th): strong, not reactive','CMJ RSI-mod 0.33 m/s (39th), down 22%','SL jump power L 29.3 W/kg (61st, down 35%) / R 23.8 (22nd, down 9.8%), asym 19% L','SL hop RSI L 0.91 (60th) / R 0.75 (35th), asym 18% L','Land and hold asym 24% L; hop test peak force 3456 N (55th)','BW 144.6 lb, down 0.8%','"100yd sprint" 2.610 s: check the test label'],
+    rules:['Knee rule every session: pain 3/10 or under during the work, back to baseline within 24 h, no swelling next morning. If not, no C block that day.',
+      'Right-side bias 3 R / 2 L on single-leg work until SL jump asym is under 10%.',
+      'Retest days: tests first, right after the warm-up.',
+      '1x/week: run Day A only.',
+      '75-min cap, push for 60. Cut order: F2, D1, F1, one set E1. Never cut B2, C1, C2 or E2.'],
+    weeks_data:W.map((w,k)=>({week:w.week,phase:w.phase,days:[
+      {day:'Day A',sessions:[{type:w.test?'Retest + Accel + Reactive':'Accel + Reactive + Strength',warmup:'',exercises:dayA(w,k)}]},
+      {day:'Day B',sessions:[{type:'Decel + COD + Single-Leg',warmup:'',exercises:dayB(w,k)}]}]}))};
+};
+DS.GRACIE_VALD={test_date:'2026-12-14',sl_jump_power_l:29.3,sl_jump_power_r:23.8,asy:19,asys:'L',sj_rsimod:0.90,cmj_rsimod:0.33,
+  dj_rsi:0.47,dj_rsi_pct:15,sl_hop_l:0.91,sl_hop_r:0.75,sl_hop_l_pct:60,sl_hop_r_pct:35,sl_hop_asym_pct:18,sl_hop_asym_side:'Left',
+  hop_force:3456,hop_force_pct:55,bw:144.6,sprint_10yd:1.933,sprint_10yd_date:'2026-12-14',pro_agility:5.085};
+DS.gracie=function(){
+  const key='ds_gracie_1214';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.programs||!window.CRX||!CRX.install)return -1;
+  if(!S.athletes.length)return -1;
+  const id='ds-gracie-wells';
+  let a=S.athletes.find(x=>x.id===id)||DS.match('Gracie Wells')||DS.match('Grace Wells');
+  const info={sport:'Lacrosse',status:'Off-Season',age:'18',sex:'F',
+    goals:'Reactive ability (drop jump RSI 15th pct) and right-leg power (19% L-dominant SL jump). Home from Mount Union for winter break.'};
+  const note='Mount Union lacrosse. Home for winter break. Fall knee issue: participation as tolerated (Oct 8), re-entry Nov 23.';
+  if(!a){
+    if(DS.deleted(id)){lsSet(key,'1');return 0;}
+    a={id,created:DS.today(),first:'Gracie',last:'Wells',position:'',dob:'2008-09-05',notes:note,vald:{}};
+    Object.assign(a,info);S.athletes.push(a);
+  }else{
+    Object.keys(info).forEach(k=>{if(k==='status'||k==='goals'||k==='sport'||!a[k])a[k]=info[k];});
+    if(!a.dob)a.dob='2008-09-05';
+    if(!String(a.notes||'').includes('Mount Union'))a.notes=(a.notes?String(a.notes).trim()+'\n':'')+note;
+  }
+  if(!a.vald)a.vald={};
+  if(!a.vald.test_date||a.vald.test_date<=DS.GRACIE_VALD.test_date)Object.assign(a.vald,DS.GRACIE_VALD);
+  if(!S.sessions||typeof S.sessions!=='object')S.sessions={};
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-12-14'&&/^VALD/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-14',
+      notes:'VALD retest 14 Dec 2026: squat jump RSI-mod 0.90 m/s (95th pct); drop jump RSI 0.47 (15th pct); CMJ RSI-mod 0.33 m/s (39th pct, down 22%); SL jump peak power/BM L 29.3 W/kg (61st, down 35%) / R 23.8 W/kg (22nd, down 9.8%), asym 19% L; SL hop RSI L 0.91 (60th) / R 0.75 (35th), asym 18% L; hop test peak force 3456 N (55th), asym 8% L; land and hold asym 24% L; CM rebound jump landing force asym 3.3% L; BW 144.6 lb. Sprints: 10 yd 1.933 s; 5-10-5 5.085 s; "100 yd" 2.610 s (check label).',
+      updates:{sl_jump_power_l:29.3,sl_jump_power_r:23.8,asy:19,sj_rsimod:0.90,cmj_rsimod:0.33,dj_rsi:0.47,bw:144.6,sprint_10yd:1.933,pro_agility:5.085}});
+  CRX.install(a,DS.gracieProg());
+  const p=S.programs[a.id];if(p){p._llHam=DS.today();p.up1214=true;}
+  try{
+    if(DS.today()==='2026-12-14'&&window.TD&&TD.plan&&TD.setPlan){
+      const cur=TD.plan('2026-12-14')||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+      if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,'2026-12-14');}
+    }
+  }catch(e){console.warn('[DS] gracie plan',e);}
+  lsSet(key,'1');
+  persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
+/* Mia Ferranti — Block 1 (4 wk, 2x/wk, lacrosse), built Dec 14 2026 from VALD Dec 14.
+   Not group Mia (Navy commit). Hop test peak force 4851 N (97th) and SL jump L 30.9 / R 28.8 W/kg (72nd / 58th, 6.7% L)
+   but CMJ RSI-mod 0.33 m/s (41st) → lots of force, average at using it fast → reactive + speed-strength bias,
+   balanced single-leg (2/side). No sprint tests yet → week 1 = game-speed baseline, week 4 = retest. */
+DS.miafProg=function(){
+  const X=DS.blockX;
+  const T=(e,t)=>{e.tempo=t;return e;};
+  const POST='Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Soleus Wall Stretch 30 s/side';
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7'},
+    {week:3,phase:'Build',rpe:'RPE 8'},
+    {week:4,phase:'Retest',rpe:'RPE 6',test:true}];
+  const dayA=(w,k)=>{
+    const ex=[X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+              X('A2','Dead Bug','Movement Prep',2,'6/side','BW','—')];
+    if(w.test){
+      if(k===3)ex.push(X('A3','VALD: CMJ + SL Jump + Hop Test — Retest','Movement Prep',1,'3 + 3/side + 1','BW','30 s'));
+      ex.push(X('B1','10 yd Sprint — Test (laser)','Speed / COD',3,1,'Max','2 min'),
+              X('B2','OHM Constant Force Ramp 10 yd — 20 / 40 / 60 lb','Speed / COD',3,'1 each load','20 / 40 / 60 lb','2 min'));
+    }else{
+      ex.push(X('B1','Falling Start 10 yd','Speed / COD',k===1?4:5,1,'Max','60 s'),
+              X('B2','OHM Constant Force Sprint 10 yd','Speed / COD',k===1?3:4,1,'40 lb','90 s'));
+    }
+    const C1=[['Pogo Hops','2','10','BW'],['Pogo Hops','3','12','BW'],['Mini-Hurdle Hops','3','5','12 in'],['Pogo Hops','2','10','BW']][k];
+    const C2=[['Box Jump, Countermovement','3','3','24 in'],['Box Jump, Countermovement','3','3','24 in'],['Depth Jump','3','3','12 in'],['Box Jump, Countermovement','2','3','24 in']][k];
+    ex.push(X('C1',C1[0],'Plyo / Reactive',C1[1],C1[2],C1[3],'60 s'),
+            X('C2',C2[0],'Plyo / Reactive',C2[1],C2[2],C2[3],'60 s'),
+            X('D1','Forward Med Ball Scoop Toss','Throw / Power',k===0||k===3?2:3,3,'6 lb','45 s'),
+            X('E1','Trap Bar Jump','Primary Strength',k===0||k===3?3:4,3,k===2?'65 lb':'45 lb','90 s'),
+            T(X('E2','Front Squat','Primary Strength',k===0||k===3?3:4,k===2?4:5,w.rpe,'2 min'),'3/0/X'),
+            X('F1','Nordic Hamstring Curl, Assisted','Accessory',2,[3,4,5,3][k],'Band','60 s'),
+            X('F2','Copenhagen Plank, Short Lever','Accessory',2,['15 s/side','20 s/side','25 s/side','15 s/side'][k],'BW','45 s'),
+            X('G1',POST,'Post Work',1,'4 min','BW','—'));
+    return ex;
+  };
+  const dayB=(w,k)=>{
+    const ex=[X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+              X('A2','A-Skip','Movement Prep',2,'10 yd','BW','—')];
+    if(w.test){
+      ex.push(X('B1','5-10-5 — Test (L + R start)','Speed / COD',2,'1/side','Max','2 min'),
+              X('B2','10 yd Sprint-to-Stop — Test','Speed / COD',2,1,'Max','90 s'));
+    }else{
+      ex.push(X('B1',k===2?'Decel: 15 yd → 3-Step Stop':'Decel: 10 yd → 3-Step Stop','Speed / COD',k===1?3:4,1,'BW','60 s'),
+              X('B2','45° Plant and Cut off 5 yd','Speed / COD','3/side',1,'BW','60 s'));
+    }
+    ex.push(X('B3','Backpedal 5 yd → Hip Turn → 10 yd Sprint','Speed / COD',k===0||k===3?2:3,'1/side','BW','60 s'),
+            X('C1','Lateral Bound → Stick','Plyo / Reactive',[2,3,3,2][k],'3/side','BW','45 s'),
+            X('C2',k>=2?'SL Hop → Stick, Continuous x2':'SL Hop → Stick','Plyo / Reactive',k===0||k===3?2:3,'3/side','BW','45 s'),
+            X('D1','Rotational Med Ball Scoop Toss','Throw / Power',k===1||k===2?3:2,'3/side','6 lb','45 s'),
+            T(X('E1','RFESS','Primary Strength',k===0||k===3?3:4,k===2?5:6,'DB · '+w.rpe,'60 s'),'3/0/X'),
+            T(X('E2','SL RDL','Primary Strength',3,6,'DB · '+w.rpe,'60 s'),'3/1/0'),
+            X('F1','Hip Thrust','Accessory',3,[10,8,8,8][k],'BB','60 s'),
+            X('F2','Side Plank w/ Top-Leg Abduction','Accessory',2,['20 s/side','25 s/side','30 s/side','20 s/side'][k],'BW','45 s'),
+            X('G1',POST,'Post Work',1,'4 min','BW','—'));
+    return ex;
+  };
+  return {programVersion:'miaf-dec26-b1',source:'Block 1 — Reactive Strength + Lacrosse Speed (4 wk, 2x/wk)',
+    goal:'Turn her force into speed: CMJ RSI-mod up, first-step and decel for lacrosse',
+    season:'Off-Season',loading:'rpe',weeks:4,
+    primaryGoals:['CMJ RSI-mod up from 0.33 m/s (41st pct)','10 yd + OHM 20 / 40 / 60 lb + 5-10-5 L/R + 10 yd sprint-to-stop baseline wk 1, retest wk 4','Keep SL jump asym under 10% (6.7% L)'],
+    valdFlags:['Hop test peak force 4851 N (97th pct), asym 5.9% L','SL jump power L 30.9 W/kg (72nd) / R 28.8 (58th), asym 6.7% L','CMJ RSI-mod 0.33 m/s (41st pct): average at using her force fast','BW 144.4 lb'],
+    rules:['Sprint and agility tests first on test weeks, right after the warm-up.',
+      'Single-leg work 2/side: asym is under 10%.',
+      'Trap bar jump: fast off the floor, stick the landing, reset each rep.',
+      'Not the day before a game. 75-min cap, push for 60. Cut order: F2, D1, B3, one set E2. Never cut B1, C2 or E1.'],
+    weeks_data:W.map((w,k)=>({week:w.week,phase:w.phase,days:[
+      {day:'Day A',sessions:[{type:w.test?'Game-Speed Baseline + Power':'Acceleration + Reactive + Strength',warmup:'',exercises:dayA(w,k)}]},
+      {day:'Day B',sessions:[{type:w.test?'COD Baseline + Single-Leg':'Decel + COD + Single-Leg',warmup:'',exercises:dayB(w,k)}]}]}))};
+};
+DS.MIAF_VALD={test_date:'2026-12-14',sl_jump_power_l:30.9,sl_jump_power_r:28.8,asy:6.7,asys:'L',cmj_rsimod:0.33,
+  hop_force:4851,hop_force_pct:97,bw:144.4};
+DS.miaf=function(){
+  const key='ds_miaf_1214';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.programs||!window.CRX||!CRX.install)return -1;
+  if(!S.athletes.length)return -1;
+  const id='ds-mia-ferranti';
+  let a=S.athletes.find(x=>x.id===id)||S.athletes.find(x=>low(x.first)==='mia'&&low(x.last)==='ferranti');
+  const info={sport:'Lacrosse',status:'Off-Season',age:'17',sex:'F',
+    goals:'Turn high force (hop test 97th pct) into speed: CMJ RSI-mod 41st pct. Lacrosse. 2x/week.'};
+  const note='Lacrosse. 2x/week. Not the group Mia (Navy commit).';
+  if(!a){
+    if(DS.deleted(id)){lsSet(key,'1');return 0;}
+    a={id,created:DS.today(),first:'Mia',last:'Ferranti',position:'',dob:'2009-12-09',notes:note,vald:{}};
+    Object.assign(a,info);S.athletes.push(a);
+  }else{
+    Object.keys(info).forEach(k=>{if(k==='status'||k==='goals'||k==='sport'||!a[k])a[k]=info[k];});
+    if(!a.dob)a.dob='2009-12-09';
+  }
+  if(!a.vald)a.vald={};
+  if(!a.vald.test_date||a.vald.test_date<=DS.MIAF_VALD.test_date)Object.assign(a.vald,DS.MIAF_VALD);
+  if(!S.sessions||typeof S.sessions!=='object')S.sessions={};
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-12-14'&&/^VALD/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-14',
+      notes:'VALD 14 Dec 2026: SL jump peak power/BM L 30.9 W/kg (72nd pct) / R 28.8 W/kg (58th pct), asym 6.7% L; hop test peak force 4851 N (97th pct), asym 5.9% L; CMJ RSI-mod 0.33 m/s (41st pct); BW 144.4 lb.',
+      updates:{sl_jump_power_l:30.9,sl_jump_power_r:28.8,asy:6.7,cmj_rsimod:0.33,bw:144.4}});
+  CRX.install(a,DS.miafProg());
+  const p=S.programs[a.id];if(p){p._llHam=DS.today();p.up1214=true;}
+  lsSet(key,'1');
+  persist();
+  try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 DS.mariaV2=function(){
   const key='ds_maria_v2_1214';
   if(lsGet(key)==='1')return 0;
@@ -17439,6 +17656,8 @@ DS.install=function(){
     try{const r=DS.mariaW1();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria w1',e);}
     try{const r=DS.mariaV2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria v2',e);}
     try{const r=DS.mariaOhmRule();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria ohm rule',e);}
+    try{const r=DS.gracie();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] gracie',e);}
+    try{const r=DS.miaf();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] mia ferranti',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
@@ -20120,7 +20339,7 @@ UP.upgrade=function(p,opts){
   return stats;
 };
 
-UP.SKIP=/^(maria-dec26-b1v2|austin-)/;
+UP.SKIP=/^(maria-dec26-b1v2|gracie-|miaf-|austin-)/;
 UP.runAll=function(){
   const key='up_college_1214';
   if(lsGet(key)==='1')return 0;
