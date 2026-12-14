@@ -17332,6 +17332,24 @@ DS.today1203=function(){
   lsSet(key,'1');
   return n;
 };
+/* Dec 14: Taryn, Mia Ferranti, Liv DiBlasi + Alexa Van Aken in today (on top of the morning plan) */
+DS.today1214=function(){
+  const date='2026-12-14',key='ds_today_'+date+'b';
+  if(DS.today()!==date||lsGet(key)==='1')return 0;
+  if(!hasS()||!window.TD||!TD.plan||!TD.setPlan)return -1;
+  const names=['Taryn Czick','Mia Ferranti','Liv DiBlasi','Alexa Van Aken'];
+  const as=names.map(n=>DS.match(n));
+  const cur=TD.plan(date)||{};
+  const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+  let n=0;
+  as.forEach(a=>{if(a&&!pi.includes(a.id)){pi.push(a.id);n++;}});
+  const gm=[as[2],as[3]].filter(Boolean).map(a=>a.id);
+  if(gm.length===2){const g=groups().find(x=>gm.every(id=>(x.athIds||[]).includes(id)));if(g&&!pg.includes(g.id)){pg.push(g.id);n++;}}
+  if(n){TD.setPlan(pi,pg,date);persist();}
+  if(as.some(a=>!a)){console.warn('[DS] today 1214: not found',names.filter((x,i)=>!as[i]));if(n)try{TD.render();}catch(e){}return -1;}
+  lsSet(key,'1');
+  return n;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -17663,6 +17681,7 @@ DS.install=function(){
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{const r=DS.today1203();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1203',e);}
+    try{const r=DS.today1214();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1214',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
