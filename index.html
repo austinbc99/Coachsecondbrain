@@ -16824,6 +16824,7 @@ DS.mariaProg2=function(){
     valdFlags:['VALD report Dec 11 2026: hop test 5083 N (98th), asym 9.2% L','CMJ RSI-mod 0.28 m/s (23rd): force-rich, expression-poor','SL jump power L 28.9 / R 24.7 W/kg (58th / 27th), asym 15% L','10 yd 1.896 s; 5-10-5 4.923 s; BW 156.6 lb'],
     rules:['Right-side bias 3 R / 2 L on single-leg work until SL jump asym is under 10%.',
       'Sprints and plyos end when a rep gets slower or contacts get loud.',
+      'OHM load: wk 1, compare the OHM 10 yd @ 40 lb to her free 10 yd. Under 15% slower: raise as written. 15–25% slower: stay at 40 lb. Over 25% slower: go lighter and add a rep.',
       'Not the day before a game. 60-min cap; cut order: H1, G3, E1, D3. Never cut B2, B4, D1 or F1.'],
     weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
       {day:'Day 1',sessions:[{type:w.test?'Retest + Reactive':'Acceleration + Reactive + Strength',warmup:'',exercises:[
@@ -16850,6 +16851,17 @@ DS.mariaProg2=function(){
         ...(w.week===2||w.week===3?[X('H1','Repeat Sprint 20 yd','Conditioning',1,pick(w,[0,6,8,0])+' × 20 yd','Max','20 s between reps')]:[]),
         X('I1','Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Soleus Wall Stretch 30 s/side','Post Work',1,'4 min','BW','—')]}]}
     ]}))};
+};
+DS.mariaOhmRule=function(){
+  const key='ds_maria_ohm_1214';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs)return -1;
+  if(lsGet('ds_maria_v2_1214')!=='1')return -1;
+  const p=S.programs['ds-maria-barrios'];
+  if(!p||!Array.isArray(p.rules)){lsSet(key,'1');return 0;}
+  const r=DS.mariaProg2().rules.find(x=>/^OHM load:/.test(x));
+  if(r&&!p.rules.some(x=>/^OHM load:/.test(x))){p.rules.splice(Math.max(0,p.rules.length-1),0,r);persist();lsSet(key,'1');return 1;}
+  lsSet(key,'1');return 0;
 };
 DS.mariaV2=function(){
   const key='ds_maria_v2_1214';
@@ -17426,6 +17438,7 @@ DS.install=function(){
     try{const r=DS.dec11b();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] dec11b ella remi',e);}
     try{const r=DS.mariaW1();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria w1',e);}
     try{const r=DS.mariaV2();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria v2',e);}
+    try{const r=DS.mariaOhmRule();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] maria ohm rule',e);}
     try{const r=DS.tarynTread();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn tread',e);}
     try{const r=DS.tarynRest();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn rest',e);}
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
