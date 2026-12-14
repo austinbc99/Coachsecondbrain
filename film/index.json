@@ -1,1 +1,103 @@
-{"version":1,"updated":null,"clips":[]}
+{
+ "version": 1,
+ "updated": "2026-12-14T08:06:16",
+ "clips": [
+  {
+   "id": "2026-12-13-accel-f77518f9fa",
+   "athId": "ds-maria-barrios",
+   "athName": "Maria Barrios",
+   "date": "2026-12-13",
+   "move": "accel",
+   "view": "side",
+   "rubric": "v1",
+   "auto": {
+    "score": 61,
+    "grade": "D",
+    "checks": [
+     {
+      "key": "trunk_s1",
+      "label": "Trunk lean, step 1",
+      "value": 41.5,
+      "unit": "\u00b0 fwd",
+      "pts": 3,
+      "w": 2,
+      "target": "40\u201360\u00b0"
+     },
+     {
+      "key": "shin_td",
+      "label": "Shin angle at touchdown, steps 1\u20133",
+      "value": 19.5,
+      "unit": "\u00b0 fwd",
+      "pts": 1,
+      "w": 3,
+      "target": "35\u201360\u00b0 forward"
+     },
+     {
+      "key": "td_under",
+      "label": "Foot lands under / behind hips",
+      "value": 0.2,
+      "unit": "\u00d7 leg",
+      "pts": 1,
+      "w": 3,
+      "target": "at or behind the hip"
+     },
+     {
+      "key": "hip_ext",
+      "label": "Hip extension at toe-off",
+      "value": 177.2,
+      "unit": "\u00b0",
+      "pts": 3,
+      "w": 2,
+      "target": "\u2265160\u00b0"
+     },
+     {
+      "key": "rise",
+      "label": "Gradual rise (biggest jump in trunk angle step to step)",
+      "value": 12.2,
+      "unit": "\u00b0",
+      "pts": 2,
+      "w": 2,
+      "target": "\u226410\u00b0 per step"
+     }
+    ],
+    "measured": 5,
+    "total": 5
+   },
+   "coach": null,
+   "quality": {
+    "frames": 145,
+    "fps": 30.0,
+    "tracked": 136,
+    "tracked_pct": 94,
+    "contacts": 2,
+    "onset": 103,
+    "leg_px": 309,
+    "confidence": "low",
+    "steps_checked": true
+   },
+   "note": "IMG_8374",
+   "frames": [
+    {
+     "src": "film/ds-maria-barrios/2026-12-13-accel-f77518f9fa-1.jpg",
+     "label": "Step 1 touchdown",
+     "t": 3.87
+    },
+    {
+     "src": "film/ds-maria-barrios/2026-12-13-accel-f77518f9fa-2.jpg",
+     "label": "Step 1 toe-off",
+     "t": 4.13
+    },
+    {
+     "src": "film/ds-maria-barrios/2026-12-13-accel-f77518f9fa-3.jpg",
+     "label": "Step 2 touchdown",
+     "t": 4.2
+    },
+    {
+     "src": "film/ds-maria-barrios/2026-12-13-accel-f77518f9fa-4.jpg",
+     "label": "Step 1 trunk",
+     "t": 3.87
+    }
+   ]
+  }
+ ]
+}

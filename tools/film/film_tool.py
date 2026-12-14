@@ -106,9 +106,11 @@ def per_frame(seq):
     return rows
 
 def direction_of_travel(rows):
+    """Which way she faces: nose ahead of the shoulders (works when the phone pans)."""
+    v = [r['nose'][0] - r['sho'][0] for r in rows if r['nose'] is not None and r['sho'] is not None]
+    if v: return 1 if np.median(v) >= 0 else -1
     xs = [r['hip'][0] for r in rows if r['hip'] is not None]
-    if len(xs) < 2: return 1
-    return 1 if xs[-1] >= xs[0] else -1
+    return 1 if len(xs) < 2 or xs[-1] >= xs[0] else -1
 
 def leg_length(rows):
     vals = []
@@ -118,26 +120,49 @@ def leg_length(rows):
                 vals.append(np.linalg.norm(r[h] - r[k]) + np.linalg.norm(r[k] - r[a]))
     return float(np.median(vals)) if vals else None
 
-def contacts(rows, fps, side):
-    """Stance phases for one foot: ankle near its lowest and nearly still (side view)."""
-    a = 'la' if side == 'L' else 'ra'
-    y = smooth([r[a][1] if r[a] is not None else None for r in rows], 3)
-    x = smooth([r[a][0] if r[a] is not None else None for r in rows], 3)
-    if np.all(np.isnan(y)): return []
-    ground = np.nanpercentile(y, 92); span = np.nanpercentile(y, 92) - np.nanpercentile(y, 10)
-    vx = np.abs(np.gradient(np.nan_to_num(x, nan=np.nanmean(x))))
-    vthr = np.nanpercentile(vx, 40)
-    stance = [(not np.isnan(y[i])) and y[i] >= ground - 0.12 * max(span, 1) and vx[i] <= vthr * 1.6 for i in range(len(y))]
-    out, i = [], 0
-    while i < len(stance):
-        if stance[i]:
-            j = i
-            while j + 1 < len(stance) and stance[j + 1]: j += 1
-            if j - i + 1 >= max(1, int(round(fps * 0.03))):
-                out.append(dict(foot=side, td=i, to=j))
-            i = j + 1
-        else: i += 1
-    return out
+def contacts_all(rows, fps, L):
+    """Foot contacts that survive a panning phone: a foot is down when its ankle is level with the lower
+    ankle and not moving up/down. Returns (contacts after the start, onset frame)."""
+    L = L or 100
+    yl = smooth([r['la'][1] if r['la'] is not None else None for r in rows], 3)
+    yr = smooth([r['ra'][1] if r['ra'] is not None else None for r in rows], 3)
+    n = len(rows)
+    low = np.fmax(yl, yr)
+    # onset: first frame a foot is lifted well clear of the other (the first step leaves the ground)
+    hx = smooth([r['hip'][0] if r['hip'] is not None else None for r in rows], 3)
+    vx = np.abs(np.diff(hx, prepend=hx[0]))
+    thr = 0.02 * L * 30 / fps
+    onset = next((i for i in range(2, n - 4) if np.all(np.nan_to_num(vx[i:i + 4]) > thr)), None)
+    if onset is None:   # phone panned with her: fall back to the first foot clearly lifted
+        gap = np.abs(yl - yr)
+        onset = next((i for i in range(2, n - 2) if np.all(np.nan_to_num(gap[i:i + 3]) > 0.3 * L)), 0)
+    out = []
+    for side, y in (('L', yl), ('R', yr)):
+        vy = np.abs(np.gradient(np.nan_to_num(y, nan=np.nanmean(y) if not np.all(np.isnan(y)) else 0)))
+        down = [(not np.isnan(y[i])) and y[i] >= low[i] - 0.07 * L and vy[i] <= 0.04 * L * 30 / fps for i in range(n)]
+        i = 0
+        while i < n:
+            if down[i]:
+                j = i
+                while j + 1 < n and down[j + 1]: j += 1
+                out.append(dict(foot=side, td=i, to=j)); i = j + 1
+            else: i += 1
+    ys = {'L': yl, 'R': yr}
+    def flew(c, since):   # the foot rose clear of where it last stood before this touchdown
+        y = ys[c['foot']]
+        ref = y[since] if not np.isnan(y[since]) else np.nanmax(y[max(0, since - 3): since + 1])
+        return any((not np.isnan(y[k])) and y[k] < ref - 0.15 * L for k in range(max(0, since), c['td']))
+    steps = []
+    for c in sorted([c for c in out if c['td'] > onset], key=lambda c: c['td']):
+        prev = [d for d in steps if d['foot'] == c['foot']]
+        if flew(c, prev[-1]['to'] if prev else onset): steps.append(c)
+    # merge: alternate feet, drop a contact that starts inside the previous one of the same foot
+    clean = []
+    for c in steps:
+        if clean and clean[-1]['foot'] == c['foot'] and c['td'] - clean[-1]['to'] <= 2:
+            clean[-1]['to'] = c['to']; continue
+        clean.append(c)
+    return clean, onset
 
 # ---------------------------------------------------------------- rubric v1
 def band(v, good, ok):
@@ -161,7 +186,7 @@ def chk(key, label, value, unit, pts, w, target):
     return dict(key=key, label=label, value=None if value is None else round(float(value), 1), unit=unit, pts=pts, w=w, target=target)
 
 def grade_accel(rows, cts, direction, L):
-    first = sorted(cts, key=lambda c: c['td'])[:3]
+    first = cts[:3]
     checks, keyframes = [], []
     trunk_td, shin_td, td_off, hipext = [], [], [], []
     for n, c in enumerate(first, 1):
@@ -172,21 +197,29 @@ def grade_accel(rows, cts, direction, L):
         ro = rows[c['to']]
         he = joint(ro['sho'], ro[leg + 'h'], ro[leg + 'k'])
         trunk_td.append(tr); shin_td.append(sh); td_off.append(off); hipext.append(he)
-        keyframes.append(dict(frame=c['td'], label=f'Step {n} touchdown'))
+    f = lambda xs: (float(np.mean([v for v in xs if v is not None])) if any(v is not None for v in xs) else None)
     t1 = trunk_td[0] if trunk_td else None
     checks.append(chk('trunk_s1', 'Trunk lean, step 1', t1, '° fwd', band(t1, (40, 60), (30, 68)), 2, '40–60°'))
-    s1 = np.nanmean([v for v in shin_td if v is not None]) if any(v is not None for v in shin_td) else None
+    s1 = f(shin_td)
     checks.append(chk('shin_td', 'Shin angle at touchdown, steps 1–3', s1, '° fwd', band(s1, (35, 60), (20, 70)), 3, '35–60° forward'))
-    o = np.nanmean([v for v in td_off if v is not None]) if any(v is not None for v in td_off) else None
+    o = f(td_off)
     checks.append(chk('td_under', 'Foot lands under / behind hips', o, '× leg', band(o, (-0.35, 0.05), (-0.5, 0.15)), 3, 'at or behind the hip'))
-    he = np.nanmean([v for v in hipext if v is not None]) if any(v is not None for v in hipext) else None
+    he = f(hipext)
     checks.append(chk('hip_ext', 'Hip extension at toe-off', he, '°', band(he, (160, 200), (145, 200)), 2, '≥160°'))
     rise = None
-    if len([t for t in trunk_td if t is not None]) >= 2:
-        tt = [t for t in trunk_td if t is not None]; rise = max(abs(tt[i + 1] - tt[i]) for i in range(len(tt) - 1))
+    tt = [t for t in trunk_td if t is not None]
+    if len(tt) >= 2: rise = max(abs(tt[i + 1] - tt[i]) for i in range(len(tt) - 1))
     checks.append(chk('rise', 'Gradual rise (biggest jump in trunk angle step to step)', rise, '°', band(rise, (0, 10), (0, 18)), 2, '≤10° per step'))
-    for c in first[:1]:
-        keyframes.append(dict(frame=c['to'], label='Step 1 toe-off'))
+    if first:
+        c = first[0]; leg = c['foot']
+        keyframes.append(dict(frame=c['td'], label='Step 1 touchdown', kind='shin', leg=leg))
+        keyframes.append(dict(frame=c['to'], label='Step 1 toe-off', kind='hip_ext', leg=leg))
+    if len(first) >= 2:
+        c = first[1]; keyframes.append(dict(frame=c['td'], label='Step 2 touchdown', kind='shin', leg=c['foot']))
+    if len(first) >= 3:
+        c = first[2]; keyframes.append(dict(frame=c['td'], label='Step 3 trunk', kind='trunk', leg=c['foot']))
+    elif first:
+        keyframes.append(dict(frame=first[0]['td'], label='Step 1 trunk', kind='trunk', leg=first[0]['foot']))
     return finish(checks), keyframes
 
 def grade_maxv(rows, cts, direction, L):
@@ -304,6 +337,38 @@ def draw(frame, p, label, metrics):
     s = 640 / max(h, w)
     return cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA) if s < 1 else img
 
+def full_frame(path, i):
+    cap = cv2.VideoCapture(path); cap.set(cv2.CAP_PROP_POS_FRAMES, i); ok, f = cap.read(); cap.release()
+    return f if ok else None
+
+def make_mark(r, kind, leg, direction):
+    l = (leg or 'L').lower()
+    unit = lambda v: v / (np.linalg.norm(v) or 1)
+    if kind == 'shin' and r[l + 'a'] is not None and r[l + 'k'] is not None:
+        ln = np.linalg.norm(r[l + 'k'] - r[l + 'a'])
+        return dict(joint=r[l + 'a'], solid=r[l + 'k'], ref=r[l + 'a'] + np.array([0, -ln]), label=leg,
+                    deg=ang_from_vertical(r[l + 'k'], r[l + 'a'], direction))
+    if kind == 'trunk' and r['hip'] is not None and r['sho'] is not None:
+        ln = np.linalg.norm(r['sho'] - r['hip'])
+        return dict(joint=r['hip'], solid=r['sho'], ref=r['hip'] + np.array([0, -ln]), label=None,
+                    deg=ang_from_vertical(r['sho'], r['hip'], direction))
+    if kind == 'hip_ext' and r[l + 'h'] is not None and r[l + 'k'] is not None and r['sho'] is not None:
+        h = r[l + 'h']; ln = np.linalg.norm(r[l + 'k'] - h)
+        return dict(joint=h, solid=r[l + 'k'], ref=h + unit(h - r['sho']) * ln, label=leg,
+                    deg=joint(r['sho'], h, r[l + 'k']))
+    if kind == 'knee' and r[l + 'k'] is not None and r[l + 'h'] is not None and r[l + 'a'] is not None:
+        k = r[l + 'k']; ln = np.linalg.norm(r[l + 'a'] - k)
+        return dict(joint=k, solid=r[l + 'a'], ref=k + unit(k - r[l + 'h']) * ln, label=leg,
+                    deg=joint(r[l + 'h'], k, r[l + 'a']))
+    return None
+
+CAPTION = {
+    'shin': (lambda d: [('Shin ', False), (f'{d:.0f}°', True), (' at touchdown', False)], 'Target 35–60° forward'),
+    'trunk': (lambda d: [('Trunk lean ', False), (f'{d:.0f}°', True)], 'Rising gradually: 10° or less per step'),
+    'hip_ext': (lambda d: [('Hip extension ', False), (f'{d:.0f}°', True)], 'Target 160° or more at toe-off'),
+    'knee': (lambda d: [('Knee ', False), (f'{d:.0f}°', True)], None),
+}
+
 def frame_metrics(r, direction):
     out = []
     t = ang_from_vertical(r['sho'], r['hip'], direction)
@@ -315,21 +380,42 @@ def frame_metrics(r, direction):
     return out
 
 # ---------------------------------------------------------------- main
-def analyse(video, move, view='side'):
+def analyse(video, move, view='side', steps_override=None):
     frames, fps = load_frames(video)
     if not frames: raise SystemExit('no frames read')
-    seq = track(run_pose(frames))
+    import pickle
+    cache = video + '.pose.pkl' if os.access(os.path.dirname(os.path.abspath(video)), os.W_OK) else None
+    if cache and os.path.exists(cache):
+        with open(cache, 'rb') as f: dets = pickle.load(f)
+    else:
+        dets = run_pose(frames)
+        if cache:
+            with open(cache, 'wb') as f: pickle.dump(dets, f)
+    seq = track(dets)
     rows = per_frame(seq)
     seen = sum(1 for p in seq if p is not None)
     direction = direction_of_travel(rows)
     L = leg_length(rows)
-    cts = contacts(rows, fps, 'L') + contacts(rows, fps, 'R')
+    cts, onset = contacts_all(rows, fps, L)
+    if steps_override:   # coach-checked contacts: "td:to,td:to,..." (frames); foot = the lower ankle at touchdown
+        cts = []
+        for part in steps_override.split(','):
+            td, to = (int(x) for x in part.split(':'))
+            r = rows[td]
+            dirn = direction_of_travel(rows)   # landing foot = the ankle farther forward
+            foot = 'L' if (r['la'] is not None and (r['ra'] is None or (r['la'][0] - r['ra'][0]) * dirn >= 0)) else 'R'
+            cts.append(dict(foot=foot, td=td, to=to))
+    W = frames[0].shape[1]
+    def visible(c):
+        p = seq[c['td']]
+        return p is not None and p['box'][0] > 0.01 * W and p['box'][2] < 0.99 * W
+    if not steps_override: cts = [c for c in cts if visible(c)]
     if move == 'accel': res, kfs = grade_accel(rows, cts, direction, L)
     elif move == 'maxv': res, kfs = grade_maxv(rows, cts, direction, L)
     elif move == 'cod': res, kfs = grade_cod(rows, cts, direction, L, view)
     else: res, kfs = grade_lift(rows, direction, L, view)
     quality = dict(frames=len(frames), fps=round(fps, 1), tracked=seen, tracked_pct=round(100 * seen / len(frames)),
-                   contacts=len(cts), leg_px=None if L is None else round(L))
+                   contacts=len(cts), onset=onset, leg_px=None if L is None else round(L))
     meas = (res.get('measured') or 0) / max(1, res.get('total') or 1)
     quality['confidence'] = 'low' if (quality['tracked_pct'] < 70 or meas < 0.6 or (L or 0) < 60 or fps < 50 and move in ('accel', 'maxv')) else 'ok'
     return frames, seq, rows, direction, res, kfs, quality
@@ -338,16 +424,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('video'); ap.add_argument('--athlete', required=True); ap.add_argument('--athlete-id', required=True)
     ap.add_argument('--move', required=True, choices=['accel', 'maxv', 'cod', 'lift']); ap.add_argument('--view', default='side', choices=['side', 'front'])
-    ap.add_argument('--date', default=datetime.date.today().isoformat()); ap.add_argument('--out', default='out'); ap.add_argument('--note', default='')
+    ap.add_argument('--date', default=datetime.date.today().isoformat()); ap.add_argument('--out', default='out'); ap.add_argument('--note', default=''); ap.add_argument('--steps', default=None)
     a = ap.parse_args()
-    frames, seq, rows, direction, res, kfs, q = analyse(a.video, a.move, a.view)
+    frames, seq, rows, direction, res, kfs, q = analyse(a.video, a.move, a.view, a.steps)
+    if a.steps: q['steps_checked'] = True
     h = hashlib.sha1(open(a.video, 'rb').read()).hexdigest()[:10]
     cid = f"{a.date}-{a.move}-{h}"
     odir = os.path.join(a.out, a.athlete_id); os.makedirs(odir, exist_ok=True)
     kf_out = []
     for i, k in enumerate(kfs[:4]):
         fi = max(0, min(len(frames) - 1, k['frame']))
-        img = draw(frames[fi], seq[fi], k['label'], frame_metrics(rows[fi], direction))
+        mk = make_mark(rows[fi], k.get('kind'), k.get('leg'), direction) if k.get('kind') else None
+        if mk is not None and mk.get('deg') is not None:
+            from overlay import render
+            big = full_frame(a.video, fi)
+            if big is not None:
+                sc = big.shape[1] / frames[fi].shape[1]
+                mk = {kk: (vv * sc if isinstance(vv, np.ndarray) else vv) for kk, vv in mk.items()}
+                per = dict(seq[fi], box=seq[fi]['box'] * sc) if seq[fi] is not None else None
+            else:
+                big, per = frames[fi], seq[fi]
+            fn_cap, sub = CAPTION[k['kind']]
+            img = render(big, per, mk, [a.athlete.split()[0] + ' ' + (a.athlete.split()[-1][0] + '.' if len(a.athlete.split()) > 1 else ''), 'Side on' if a.view == 'side' else 'Front on'],
+                         k['label'], fn_cap(mk['deg']), sub)
+        else:
+            img = draw(frames[fi], seq[fi], k['label'], frame_metrics(rows[fi], direction))
         fn = f'{cid}-{i + 1}.jpg'
         cv2.imwrite(os.path.join(odir, fn), img, [cv2.IMWRITE_JPEG_QUALITY, 72])
         kf_out.append(dict(file=fn, label=k['label'], t=round(fi / q['fps'], 2)))

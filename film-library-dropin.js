@@ -68,7 +68,7 @@ function clipCard(c){
       '<div style="text-align:right;font-size:12px">Draft '+gradeChip(a.grade,a.score!=null?a.score:'')+'<br>Yours '+(f?gradeChip(f.grade,f.src==='app'?'':''):'<span style="color:#d9822b">to confirm</span>')+'</div>'+
     '</div>'+
     (open?('<div style="margin-top:8px">'+warn+
-      '<div style="display:flex;gap:6px;overflow-x:auto;margin:6px 0">'+(c.frames||[]).map(fr=>'<figure style="margin:0;flex:0 0 auto"><img loading="lazy" src="'+esc(fr.src)+'" style="height:170px;border-radius:6px;display:block"><figcaption style="font-size:11px;color:var(--muted,#888)">'+esc(fr.label)+' · '+esc(fr.t)+'s</figcaption></figure>').join('')+'</div>'+
+      '<div style="display:flex;gap:6px;overflow-x:auto;margin:6px 0">'+(c.frames||[]).map(fr=>'<figure style="margin:0;flex:0 0 auto"><img loading="lazy" src="'+esc(fr.src)+'" onclick="FL.zoom(this.src)" style="height:300px;border-radius:8px;display:block;cursor:zoom-in"><figcaption style="font-size:11px;color:var(--muted,#888)">'+esc(fr.label)+' · '+esc(fr.t)+'s</figcaption></figure>').join('')+'</div>'+
       checksTable(a)+
       (c.note?'<div style="font-size:12px;margin-top:6px">'+esc(c.note)+'</div>':'')+
       (f&&f.note?'<div style="font-size:12px;margin-top:6px"><b>Your note:</b> '+esc(f.note)+'</div>':'')+
@@ -114,6 +114,7 @@ function mount(){
   return true;
 }
 FL.mount=mount;
+FL.zoom=function(src){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center';d.innerHTML='<img src="'+esc(src)+'" style="max-height:96vh;max-width:96vw;border-radius:10px">';d.onclick=()=>d.remove();document.body.appendChild(d);};
 /* the Lab's athlete picker can set #film-ath without a change event: follow it */
 setInterval(function(){try{const pg=document.getElementById('pg-film');if(!pg||!pg.classList.contains('active'))return;const sel=document.getElementById('film-ath');const v=sel?sel.value:'';if(v!==FL._ath){FL._ath=v;FL.render();}}catch(e){}},1000);
 function install(){

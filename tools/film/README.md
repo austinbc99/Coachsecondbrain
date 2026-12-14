@@ -16,5 +16,8 @@ Rubric v1 checks (each 1–3 points, weighted, scored to 0–100, A ≥ 90 · B 
 - Change of direction: hips lowered into the plant, knee bend on the plant leg, trunk over the plant, knee over foot (front view).
 - Lifts: depth, trunk and shin angles match, same depth every rep.
 
+Key frames: 720×1280 crop from the original video, one measured segment in red against a dashed reference, angle wedge, yellow joint dot, tags and a caption (overlay.py, Montserrat).
+`--steps td:to,td:to` sets coach-checked foot contacts (frames) when the phone pans or the clip is 30 fps.
+
 Bands get retuned from `calibration.jsonl` once there are enough confirmed clips per movement.
 Film: phone sideways, tripod at hip height, side-on, whole body in frame, 60 fps or slo-mo for sprints.
