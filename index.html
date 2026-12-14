@@ -17446,6 +17446,7 @@ DS.install=function(){
     try{const r=DS.today1203();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1203',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
+    try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
     if(again&&++n<20)setTimeout(work,3000);
@@ -20191,6 +20192,47 @@ UP.runRetest=function(){
   });
   lsSet(key,'1');if(n)persist();
   return n;
+};
+/* Dec 14 audit fixes (one-time; unlogged weeks only):
+   · Allegra: her TRX / push-up / face-pull circuit was filed under Plyo / Reactive → Accessory,
+     and the plyo-style progression the upgrade gave it is undone (back to 3 × 8–12 push-ups,
+     3 × 15 face pulls); week 1's second erg piece D1 → D2 (letter clash)
+   · Maria: tempo X/0/X on the trap bar jump is removed (a jump has no tempo)
+   · Chloe wk 5 Day A: the med ball throw moves ahead of the squat screen */
+UP.fixAudit=function(){
+  const key='up_audit_1214';
+  if(lsGet(key)==='1')return 0;
+  if(typeof S!=='object'||!S||!S.programs||!Array.isArray(S.athletes)||!S.athletes.length)return -1;
+  const byName=(f,l)=>S.athletes.find(a=>a.first===f&&(!l||(a.last||'')===l));
+  const open=(p,w)=>![p.actuals,p.done].some(o=>o&&o['wk'+w.week]&&Object.keys(o['wk'+w.week]).length);
+  const note=(p,summary,changes)=>{if(!Array.isArray(p.adjustLog))p.adjustLog=[];p.adjustLog.push({date:'2026-12-14',from:'2026-12-14',summary,changes});};
+  let n=0;
+  const al=byName('Allegra'),ap=al&&S.programs[al.id];
+  if(ap){let c=0;
+    ap.weeks_data.forEach(w=>{if(!open(ap,w))return;(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>{
+      (s.exercises||[]).forEach(e=>{
+        if(e.block==='Plyo / Reactive'&&/trx|push-up|face pull/i.test(e.name||'')){e.block='Accessory';c++;
+          if(/^push-up$/i.test(e.name)){e.sets='3';e.reps='8–12';}
+          if(/^band face pull$/i.test(e.name)){e.sets='3';e.reps='15';}}
+      });
+      const d1=(s.exercises||[]).filter(e=>e.pair==='D1');if(d1.length>1){d1[1].pair='D2';c++;}
+    }));});
+    if(c){note(ap,'Audit: circuit exercises filed as Accessory, not Plyo; week 1 letters fixed.',['TRX moves, push-ups and face pulls → Accessory (push-ups 3 × 8–12, face pulls 3 × 15)','Week 1: Erg 4 × 500 m is D2']);n++;}
+  }
+  const mp=S.programs['ds-maria-barrios'];
+  if(mp){let c=0;mp.weeks_data.forEach(w=>{if(!open(mp,w))return;(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>(s.exercises||[]).forEach(e=>{
+    if(/trap bar jump/i.test(e.name||'')&&/^x\/0\/x$/i.test(e.tempo||'')){e.tempo='';c++;}})));});
+    if(c){note(mp,'Audit: tempo removed from the trap bar jump.',['Trap Bar Jump: no tempo (it is a jump)']);n++;}
+  }
+  const ch=byName('Chloe','Smith'),cp=ch&&S.programs[ch.id];
+  if(cp){let c=0;cp.weeks_data.forEach(w=>{if(!open(cp,w))return;(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>{
+    const ex=s.exercises||[];const ti=ex.findIndex(e=>e.block==='Throw / Power'),li=ex.findIndex(e=>e.block==='Primary Strength');
+    if(ti>li&&li>=0){const t=ex.splice(ti,1)[0];const lp=ex[li].pair;ex.splice(li,0,t);
+      if(/^[A-Z]\d+$/.test(t.pair||'')&&/^[A-Z]\d+$/.test(lp||'')&&t.pair[0]===lp[0]){const tp=t.pair;t.pair=lp;ex[li+1].pair=tp;}c++;}
+  }));});
+    if(c){note(cp,'Audit: med ball throw moved ahead of the lift.',['Throw before the squat screen on '+c+' day(s)']);n++;}
+  }
+  lsSet(key,'1');if(n)persist();return n;
 };
 })();
 
