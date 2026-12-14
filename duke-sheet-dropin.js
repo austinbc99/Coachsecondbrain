@@ -5,7 +5,7 @@
    bottom. Plain: no branding, no cues or why-text on the sheet.
    Overrides PB.printProgram; DUKE.html() is pure so it can be tested outside the app. */
 (function(){
-const DUKE=window.DUKE={ver:'1.1'};
+const DUKE=window.DUKE={ver:'1.2'};
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const key=n=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
 const PER_PAGE=4;
@@ -124,12 +124,13 @@ DUKE.html=function(p,name){
   // a week that shares under 30% of its exercises with the next one (an assessment or test
   // week built differently) gets its own sheet instead of being tangled into the block's grid
   const names=w=>new Set([].concat(...(w.days||[]).map(d=>[].concat(...(d.sessions||[]).map(s=>(s.exercises||[])
-    .filter(e=>(e.block||'')!=='Movement Prep').map(e=>key(e.name)))))));
+    .filter(e=>!/^(Movement Prep|Post Work|Throw \/ Power)$/.test(e.block||'')&&e.src!=='upgrade').map(e=>key(e.name)))))));
   const segs=[[wd[0]]];
   for(let i=1;i<wd.length;i++){
     const a=names(wd[i-1]),b=names(wd[i]);let n=0;a.forEach(x=>{if(b.has(x))n++;});
     const ov=Math.min(a.size,b.size)?n/Math.min(a.size,b.size):1;
-    if(ov<0.3)segs.push([wd[i]]);else segs[segs.length-1].push(wd[i]);
+    const asses=w=>/assess/i.test(w.phase||'');
+    if(ov<0.3||asses(wd[i])||asses(wd[i-1]))segs.push([wd[i]]);else segs[segs.length-1].push(wd[i]);
   }
   const groups=[].concat(...segs.map(s=>chunks(s,PER_PAGE)));
   const out=[];

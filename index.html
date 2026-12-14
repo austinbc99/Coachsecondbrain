@@ -17431,6 +17431,7 @@ DS.install=function(){
     try{const d=DS.hamAll();if(d<0)again=true;else if(d>0){changed=true;console.log('[DS] long-length hamstring added to '+d+' days');}}catch(e){console.warn('[DS] ham',e);}
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{const r=DS.today1203();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1203',e);}
+    try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(DS.autoPlan())changed=true;else if(DS.slots()&&lsGet('ds_plan_'+DS.today())!=='1')again=true;}catch(e){console.warn('[DS] plan',e);}
     if(changed&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();
     if(again&&++n<20)setTimeout(work,3000);
@@ -19813,7 +19814,7 @@ function install(){
    bottom. Plain: no branding, no cues or why-text on the sheet.
    Overrides PB.printProgram; DUKE.html() is pure so it can be tested outside the app. */
 (function(){
-const DUKE=window.DUKE={ver:'1.1'};
+const DUKE=window.DUKE={ver:'1.2'};
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const key=n=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
 const PER_PAGE=4;
@@ -19932,12 +19933,13 @@ DUKE.html=function(p,name){
   // a week that shares under 30% of its exercises with the next one (an assessment or test
   // week built differently) gets its own sheet instead of being tangled into the block's grid
   const names=w=>new Set([].concat(...(w.days||[]).map(d=>[].concat(...(d.sessions||[]).map(s=>(s.exercises||[])
-    .filter(e=>(e.block||'')!=='Movement Prep').map(e=>key(e.name)))))));
+    .filter(e=>!/^(Movement Prep|Post Work|Throw \/ Power)$/.test(e.block||'')&&e.src!=='upgrade').map(e=>key(e.name)))))));
   const segs=[[wd[0]]];
   for(let i=1;i<wd.length;i++){
     const a=names(wd[i-1]),b=names(wd[i]);let n=0;a.forEach(x=>{if(b.has(x))n++;});
     const ov=Math.min(a.size,b.size)?n/Math.min(a.size,b.size):1;
-    if(ov<0.3)segs.push([wd[i]]);else segs[segs.length-1].push(wd[i]);
+    const asses=w=>/assess/i.test(w.phase||'');
+    if(ov<0.3||asses(wd[i])||asses(wd[i-1]))segs.push([wd[i]]);else segs[segs.length-1].push(wd[i]);
   }
   const groups=[].concat(...segs.map(s=>chunks(s,PER_PAGE)));
   const out=[];
@@ -19963,6 +19965,166 @@ if(window.PB){
   };
 }
 console.log('%cCoach OS Duke sheet v'+DUKE.ver+' loaded','font-weight:bold');
+})();
+
+</script>
+<script data-src="upgrade-dropin.js">
+/* ═══════════════ PROGRAM UPGRADE — college-sheet standard (Dec 14 2026) ═══════════════
+   Brings each installed program up to the standard of Austin's references (Duke FH, Louisville,
+   Bucknell, Duncan, Speed Kills) without changing his exercise choices:
+   · a row that repeats the same sets × reps every week gets a week-to-week progression
+     (rows he already progresses are left alone)
+   · tempo on lifts that have none (skipped when the program already uses tempo)
+   · a med ball throw after the plyos, matched to the day (accel / max-V / COD)
+   · a short post-work block to close each session
+   · the throw goes right after the plyo group (before the lifts); post work goes last;
+     Austin's own exercise order is kept
+   Only weeks with nothing logged are rewritten. Each program is upgraded once (p.up1214). */
+(function(){
+const UP=window.UP={ver:'1.0'};
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const persist=()=>{try{if(typeof save==='function')save();}catch(e){}};
+const RANK={'Movement Prep':0,'Speed / COD':1,'Plyo / Reactive':2,'Throw / Power':3,'Primary Strength':4,'Accessory':5,'Conditioning':6,'Post Work':7};
+const low=w=>/retest|deload|test\b/i.test(w.phase||'');
+const isTest=n=>/test|vald|ramp|baseline|recheck/i.test(n||'');
+const lc=s=>String(s||'').toLowerCase();
+const POST='Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Soleus Wall Stretch 30 s/side';
+
+function num(s){const m=/^(\d+)(.*)$/.exec(String(s||'').trim());return m?{n:+m[1],rest:m[2]}:null;}
+function secs(s){const m=/^(\d+)\s*s(\b.*)?$/.exec(String(s||'').trim());return m?{n:+m[1],rest:' s'+(m[2]||'')}:null;}
+
+function tempoFor(e){
+  const n=lc(e.name);
+  if(/jump|hop|bound|throw|toss|clean|snatch|iso|hold|plank|copenhagen|pallof|carry|march|bridge iso|sprint|sled|ohm|erg|bike|row\s*\d|stretch/.test(n))return '';
+  if(/nordic/.test(n))return '5/0/0';
+  if(/rdl|romanian|good morning|hinge/.test(n))return '3/1/0';
+  if(/deadlift|trap bar/.test(n))return '2/0/X';
+  if(/squat|lunge|split|rfess|step[- ]?up|bulgarian/.test(n))return '3/0/X';
+  if(/press|bench|push[- ]?up|row|pull|chin|lat /.test(n))return '2/0/1';
+  if(/calf/.test(n))return '2/1/2';
+  return '';
+}
+
+function progress(e,base,k,isLow){
+  // e: this week's copy; base: the row as written in its first build week; k: build index
+  const b=e.block||'';
+  if(b==='Movement Prep'||b==='Conditioning'||b==='Post Work'||isTest(e.name))return false;
+  const t=secs(base.reps);
+  if(t){e.reps=(t.n+(isLow?0:5*Math.min(k,3)))+t.rest;return true;}
+  const sn=num(base.sets),rn=num(base.reps);
+  if(b==='Speed / COD'){
+    if(!sn||!/^1(\/side)?$|^1 each/.test(String(base.reps).trim()))return false;
+    e.sets=String(isLow?Math.max(2,sn.n-1):Math.min(6,sn.n+(k>=1?1:0)+(k>=3?1:0)));return true;
+  }
+  if(b==='Plyo / Reactive'){
+    if(!rn)return false;
+    if(isLow){if(sn)e.sets=String(Math.max(2,sn.n-1));return true;}
+    if(sn&&k>=1)e.sets=String(Math.min(4,sn.n+1));
+    if(k>=2)e.reps=(rn.n+Math.max(1,Math.round(rn.n*0.2)))+rn.rest;
+    return k>=1;
+  }
+  if(b==='Primary Strength'||b==='Accessory'){
+    if(!rn)return false;
+    const w=String(base.weight||'');const rpe=/RPE\s*(\d+)/i.exec(w);
+    if(rpe||/%|lb|kg/i.test(w)){
+      e.reps=(isLow?rn.n:Math.max(1,rn.n-(k>=2?1:0)))+rn.rest;
+      if(rpe)e.weight=w.replace(/RPE\s*\d+/i,'RPE '+(isLow?6:Math.min(8,+rpe[1]+Math.min(k,2))));
+      return !isLow||!!rpe;
+    }
+    e.reps=(isLow?rn.n:rn.n+Math.min(k,2))+rn.rest;return k>=1;
+  }
+  return false;
+}
+
+function throwFor(s){
+  const n=(s.exercises||[]).map(e=>lc(e.name)).join(' | ');
+  if(/fly|top speed|upright|max v/.test(n))return 'Med Ball Vertical Toss';
+  const cod=(n.match(/505|cut|lateral|decel|shuffle|crossover|5-10-5/g)||[]).length;
+  return cod>=3?'Med Ball Rotational Scoop Toss':'Med Ball Scoop Toss, Forward';
+}
+
+function letters(s){return (s.exercises||[]).map(e=>/^([A-Z])(\d+)$/.exec(e.pair||'')).filter(Boolean);}
+
+UP.upgrade=function(p,opts){
+  opts=opts||{};
+  const wd=p.weeks_data||[];if(!wd.length)return null;
+  const logged=n=>[p.actuals,p.done].some(o=>o&&o['wk'+n]&&Object.keys(o['wk'+n]).length);
+  const open=wd.map(w=>!logged(w.week));
+  if(!open.some(Boolean))return null;
+  const young=+(opts.age||0)&&+opts.age<15;
+  let builds=0;const kOf=wd.map(w=>low(w)?-1:builds++);
+  const allLifts=[];wd.forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>(s.exercises||[]).forEach(e=>{
+    if(e.block==='Primary Strength'||e.block==='Accessory')allLifts.push(e);}))));
+  const hasTempo=allLifts.length&&allLifts.filter(e=>e.tempo).length/allLifts.length>=0.3;
+  const stats={prog:0,tempo:0,thr:0,post:0,weeks:[]};
+  // rows across weeks, by day / session / name
+  const rows={};
+  wd.forEach((w,wi)=>(w.days||[]).forEach((d,di)=>(d.sessions||[]).forEach((s,si)=>(s.exercises||[]).forEach(e=>{
+    const k=di+'|'+si+'|'+lc(e.name);(rows[k]=rows[k]||[]).push({wi,e});}))));
+  Object.values(rows).forEach(list=>{
+    const built=list.filter(x=>kOf[x.wi]>=0);
+    if(built.length<2)return;
+    const sig=x=>[x.e.sets,x.e.reps,x.e.weight].join('|');
+    if(new Set(built.map(sig)).size>1)return;           // he already progresses this row
+    const base=JSON.parse(JSON.stringify(built[0].e));
+    let did=false;
+    list.forEach(x=>{if(!open[x.wi])return;if(progress(x.e,base,Math.max(0,kOf[x.wi]),kOf[x.wi]<0))did=true;});
+    if(did)stats.prog++;
+  });
+  wd.forEach((w,wi)=>{
+    if(!open[wi])return;stats.weeks.push(w.week);
+    (w.days||[]).forEach(d=>(d.sessions||[]).forEach(s=>{
+      const ex=s.exercises||[];
+      if(!hasTempo)ex.forEach(e=>{if((e.block==='Primary Strength'||e.block==='Accessory')&&!e.tempo){const t=tempoFor(e);if(t){e.tempo=t;stats.tempo++;}}});
+      const hasSpeed=ex.some(e=>e.block==='Speed / COD');
+      const hasThrow=ex.some(e=>e.block==='Throw / Power'||/throw|toss|med ball/i.test(e.name||''));
+      if(hasSpeed&&!hasThrow&&!opts.noThrow){
+        const L=letters(s);
+        // the plyo group = a letter whose FIRST exercise is a plyo (a lift + jump contrast pair doesn't count)
+        const firstBlk={};ex.forEach(e=>{const m=/^([A-Z])\d+$/.exec(e.pair||'');if(m&&!(m[1] in firstBlk))firstBlk[m[1]]=e.block;});
+        const plyo=ex.filter(e=>e.block==='Plyo / Reactive').map(e=>/^([A-Z])(\d+)$/.exec(e.pair||'')).filter(m=>m&&firstBlk[m[1]]==='Plyo / Reactive');
+        const grp=(plyo.length?plyo:L.filter(m=>RANK[firstBlk[m[1]]]<=2)).slice(-1)[0];
+        const letter=grp?grp[1]:'B';const nxt=Math.max(0,...L.filter(m=>m[1]===letter).map(m=>+m[2]))+1;
+        const k=kOf[wi];
+        const at=ex.reduce((a,e,i)=>new RegExp('^'+letter+'\\d+$').test(e.pair||'')?i:a,-1)+1;
+        ex.splice(at||ex.length,0,{pair:letter+nxt,name:throwFor(s),block:'Throw / Power',sets:String(k<0?2:(k>=1?3:2)),reps:'3',
+          weight:young?'4 lb':'6 lb',tempo:'',rpe:'',rest:'45 s',cue:'',why:'',src:'upgrade'});
+        stats.thr++;
+      }
+      if(!ex.some(e=>e.block==='Post Work'||/post work|cool[- ]?down/i.test(e.name||''))){
+        const L=letters(s);const last=L.reduce((a,m)=>m[1]>a?m[1]:a,'A');
+        ex.push({pair:String.fromCharCode(last.charCodeAt(0)+1)+'1',name:POST,block:'Post Work',sets:'1',reps:'4 min',weight:'BW',
+          tempo:'',rpe:'',rest:'—',cue:'',why:'',src:'upgrade'});
+        stats.post++;
+      }
+    }));
+  });
+  p.up1214=true;
+  return stats;
+};
+
+UP.SKIP=/^(maria-dec26-b1v2|austin-)/;
+UP.runAll=function(){
+  const key='up_college_1214';
+  if(lsGet(key)==='1')return 0;
+    if(typeof S!=='object'||!S||!S.programs||!Array.isArray(S.athletes)||!S.athletes.length)return -1;
+  let n=0;
+  Object.keys(S.programs).forEach(id=>{
+    const p=S.programs[id];if(!p||p.up1214||UP.SKIP.test(p.programVersion||''))return;
+    const a=S.athletes.find(x=>x.id===id)||{};
+    const st=UP.upgrade(p,{age:a.age,noThrow:/row/i.test(a.sport||'')});
+    if(!st)return;
+    if(!Array.isArray(p.adjustLog))p.adjustLog=[];
+    p.adjustLog.push({date:'2026-12-14',from:'2026-12-14',summary:'Upgraded to the college-sheet standard (weeks '+st.weeks.join(', ')+'; logged weeks kept).',
+      changes:[st.prog+' rows now progress week to week',st.tempo+' lifts given tempo',
+        (st.thr?'Med ball throw added after the plyos':'No throw added')+'; post work added to close each session']});
+    n++;
+  });
+  lsSet(key,'1');
+  if(n)persist();
+  return n;
+};
 })();
 
 </script>
