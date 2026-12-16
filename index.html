@@ -17350,6 +17350,95 @@ DS.today1214=function(){
   lsSet(key,'1');
   return n;
 };
+/* Dec 16: today's schedule, Chloe's ankle day, Addie + Liv Talbott session (they train with Chloe at 5:30) */
+DS.DAYS['2026-12-16']=[
+  {t:'3:45',who:['Keira Hinton','Stella Hinton'],note:''},
+  {t:'4:30',who:['Ignatus Kuranto'],note:''},
+  {t:'5:30',who:['Chloe Smith','Addie Talbott','Liv Talbott'],note:'Chloe rolled her good ankle (walkable): Ankle Day on her card, no cuts, landings or timed tests. Addie + Liv: 10 yd + 5-10-5 retest.'},
+  {t:'6:30',who:['Cailyn','Jen'],note:''},
+  {t:'7:30',who:['Leah Larit'],note:''}
+];
+DS.x=(pair,name,block,sets,reps,weight,rest,cue,rpe)=>({pair,name,block,sets:String(sets),reps:String(reps),weight:weight||'',tempo:'',rpe:rpe||'',rest:rest||'',cue:cue||'',why:'',src:'coach'});
+DS.chloeAnkleDay=function(){
+  const X=DS.x,MP='Movement Prep',SP='Speed / COD',PL='Plyo / Reactive',ST='Primary Strength',AC='Accessory';
+  return {day:'Ankle Day',sessions:[{type:'Ankle Day · Bike + Upper + Bilateral',warmup:'',_ankle1216:true,exercises:[
+    X('A1','Ankle 4-Way Band Iso',MP,2,'20 s/direction','Band','15 s','Pain-free'),
+    X('A2','Seated Calf Iso',MP,2,'30 s','BW → DB','30 s','Pain-free'),
+    X('A3','Dead Bug',MP,2,'8/side','BW','—'),
+    X('B1','Assault Bike Sprint',SP,6,'8 s','All-out','52 s'),
+    X('C1','Half-Kneeling Med Ball Chest Pass',PL,3,5,'6 lb','45 s'),
+    X('C2','Tall-Kneeling Med Ball Rotational Throw',PL,3,'4/side','6 lb','45 s'),
+    X('D1','Trap Bar Deadlift',ST,3,5,'RPE 7','2 min','Pain-free','7'),
+    X('D2','Banded Hip Thrust',ST,3,8,'DB, 2 s hold','60 s','','7'),
+    X('D3','Short-Lever Copenhagen',ST,2,'20 s/side','BW','30 s'),
+    X('E1','DB Bench Press',AC,3,8,'RPE 7','—','','7'),
+    X('E2','Chest-Supported DB Row',AC,3,10,'RPE 7','60 s','','7'),
+    X('E3','Half-Kneeling Landmine Press',AC,3,'8/side','RPE 7','60 s','','7'),
+    X('E4','Side Plank',AC,2,'25 s/side','BW','30 s')
+  ]}]};
+};
+DS.talbott1216=function(who){
+  const X=DS.x,MP='Movement Prep',SP='Speed / COD',PL='Plyo / Reactive',ST='Primary Strength',AC='Accessory';
+  const liv=who==='Liv';
+  const sl=liv?'L3 / R2':'3';
+  const ex=[
+    X('A1','Ankle Rocks → Mini-Band Walk → A-Skip → Pogos → Build-Up × 2',MP,1,'Round','BW','—'),
+    X('B1','10 yd Sprint',SP,2,1,'Max','2 min','Laser; log best'),
+    X('B2','5-10-5',SP,2,'1/direction','Max','2 min',liv?'Laser; vs 4.902 s (Aug 13)':'Laser; vs 4.623 s (Aug 13)'),
+    X('C1','VALD SL Jump',PL,1,'3/side','Max','Reset','If time; last tested Aug 13'),
+    X('C2','3-Step Decel to Stick',PL,3,3,'BW, 3 s hold','45 s'),
+    X('C3','SL Snap-Down to Stick',PL,sl,'3/side','BW, 3 s hold','45 s'),
+    X('C4','Med Ball Scoop Toss',PL,3,3,'6 lb','45 s'),
+    X('D1','Trap Bar Deadlift',ST,3,4,liv?'RPE 7':'155–165 lb · RPE 7','2 min','','7'),
+    X('D2','SL RDL',ST,sl,'6/side','DB, RPE 7','60 s','','7'),
+    X('D3','Short-Lever Copenhagen',ST,2,'20 s/side','BW','30 s'),
+    X('E1','Pallof Press',AC,2,'10/side','Band','30 s'),
+    X('E2','SL Calf Raise',AC,liv?'L3 / R2':'2','12/side','BW / DB','30 s')
+  ];
+  return {weeks:1,phase:'Retest + Train',goal:'10 yd + 5-10-5 retest',season:'Off-Season',loading:'rpe',
+    programVersion:'tal-1216-'+who.toLowerCase(),source:'Talbott Sisters · Dec 16 (with Chloe)',
+    primaryGoals:['10 yd + 5-10-5 retest',liv?'Left-leg force (L3 / R2)':'Braking + strength'],valdFlags:[],
+    rules:['One session: retest + train. Next block gets built from today\'s numbers.'],
+    weeks_data:[{week:1,phase:'Retest + Train',focus:'Dec 16 with Chloe',days:[{day:'Day A',sessions:[{type:'Speed Retest + Strength',warmup:'',exercises:ex}]}]}]};
+};
+DS.today1216=function(){
+  const date='2026-12-16',key='ds_today_'+date;
+  if(DS.today()!==date||lsGet(key)==='1')return 0;
+  if(!hasS()||!S.programs||!Array.isArray(S.athletes)||!S.athletes.length||!window.TD||!TD.plan||!TD.setPlan||!TD.next||!window.CRX||!CRX.install)return -1;
+  const chloe=DS.match('Chloe Smith'),addie=DS.match('Addie Talbott'),liv=DS.match('Liv Talbott');
+  if(!chloe||!addie||!liv){console.warn('[DS] today 1216: not found',[!chloe&&'Chloe',!addie&&'Addie',!liv&&'Liv'].filter(Boolean));return -1;}
+  let n=0;
+  // Talbotts: one-session program (old block goes to the archive)
+  [[addie,'Addie'],[liv,'Liv']].forEach(([a,w])=>{
+    const r=CRX.install(a,DS.talbott1216(w));
+    if(r!=='same'){const p=S.programs[a.id];p._llHam=DS.today();p.up1214=true;n++;}
+  });
+  // Chloe: ankle day goes in before her next session, so her block (and the retest) waits
+  const cp=S.programs[chloe.id];
+  const hasAnkle=cp&&(cp.weeks_data||[]).some(w=>(w.days||[]).some(d=>(d.sessions||[]).some(s=>s._ankle1216)));
+  if(cp&&!hasAnkle){
+    const nx=TD.next(chloe.id,date);
+    if(nx){
+      cp.weeks_data[nx.wi].days.splice(nx.di,0,DS.chloeAnkleDay());
+      if(!Array.isArray(cp.adjustLog))cp.adjustLog=[];
+      cp.adjustLog.push({date,from:date,summary:'Rolled her good ankle (walkable): Ankle Day added before Week '+nx.w.week+' '+nx.d.day+'.',changes:['No sprints, cuts, landings or timed tests','Bike sprints, kneeling med ball, bilateral + upper strength','Week '+nx.w.week+' '+nx.d.day+' is next once she is cleared']});
+      cp.edited=true;n++;
+    }
+  }
+  const line='Dec 16: rolled her good ankle, walkable. No cuts, landings or timed tests until cleared.';
+  if(!String(chloe.notes||'').includes(line)){chloe.notes=(chloe.notes?chloe.notes+'\n':'')+line;n++;}
+  // Today: Chloe + the Talbotts (group card) + everyone else on the schedule who is in Coach OS
+  const cur=TD.plan(date)||{};
+  const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+  const others=['Keira Hinton','Leah Larit'].map(x=>DS.match(x)).filter(Boolean);
+  [...others.slice(0,1),chloe,addie,liv,...others.slice(1)].forEach(a=>{if(!pi.includes(a.id)){pi.push(a.id);n++;}});
+  const g=groups().find(x=>(x.athIds||[]).includes(addie.id)&&(x.athIds||[]).includes(liv.id)&&(x.athIds||[]).length===2);
+  if(g&&!pg.includes(g.id)){pg.push(g.id);n++;}
+  TD.setPlan(pi,pg,date);
+  lsSet(key,'1');lsSet('ds_plan_'+date,'1');
+  persist();
+  return n;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -17682,6 +17771,7 @@ DS.install=function(){
     try{const r=DS.groupToday();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] group today',e);}
     try{const r=DS.today1203();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1203',e);}
     try{const r=DS.today1214();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1214',e);}
+    try{const r=DS.today1216();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1216',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
