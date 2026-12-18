@@ -17626,7 +17626,7 @@ DS.ryderProg=function(){
   for(let w=1;w<=12;w++){const p=Math.floor((w-1)/4),k=(w-1)%4;W.push({week:w,p,k,test:w===1||k===3,phase:w===1?'Baseline + Build':k===3?(w===12?'Retest + Taper':'Retest'):PH[p]});}
   const main=[[[3,10],[4,10],[4,8],[3,8]],[[4,6],[4,6],[5,5],[3,5]],[[4,4],[4,3],[4,3],[3,3]]];
   const acc=[[3,'10'],[3,'8'],[3,'6']];
-  const ohm=['30–40 lb','40–50 lb','20–30 lb'];
+  const ohm=['40 lb','45–50 lb','20–30 lb'];
 
   const dayA=w=>{
     const {p,k}=w,r=RPE[k],m=main[p][k],A=acc[p];
@@ -17730,6 +17730,28 @@ DS.ryderTop1218=function(){
   if(!S.sessions[a.id].some(s=>s.date==='2026-12-18'&&/^Top speed/.test(s.notes||'')))
     S.sessions[a.id].push({date:'2026-12-18',notes:'Top speed 18 Dec 2026: 20.3 mph (AssaultRunner baseline).',updates:{top_speed_mph:20.3}});
   if(!a.vald)a.vald={};a.vald.top_speed_mph=20.3;
+  lsSet(key,'1');persist();return 1;
+};
+/* Dec 18: Ryder OHM Constant Force ramp, round 1 → working loads (40 lb only 14% slower than 20 lb; 60 lb 40% slower) */
+DS.ryderOhm1218=function(){
+  const key='ds_ryder_ohm_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_ryder_1218')!=='1')return -1;
+  const a=DS.match('Ryder Brady');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^OHM Constant Force ramp 18 Dec/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-18',
+      notes:'OHM Constant Force ramp 18 Dec 2026 (round 1): 20 lb → 127 lb @ 10.9 mph; 40 lb → 145 lb @ 9.4 mph (14% slower); 60 lb → 175 lb @ 6.5 mph (40% slower). Training load set to 40 lb.',
+      updates:{ohm_cf20:127,ohm_cf40:145,ohm_cf60:175,ohm_cf20_mph:10.9,ohm_cf40_mph:9.4,ohm_cf60_mph:6.5}});
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,{ohm_cf20:127,ohm_cf40:145,ohm_cf60:175,ohm_cf20_mph:10.9,ohm_cf40_mph:9.4,ohm_cf60_mph:6.5,ohm_cf_date:'2026-12-18'});
+  const p=S.programs[a.id];
+  if(p&&p.programVersion==='ryder-dec26-v1'){
+    const map={'30–40 lb':'40 lb','40–50 lb':'45–50 lb'};
+    (p.weeks_data||[]).forEach(w=>(w.days||[]).forEach(d=>(d.sessions||[]).forEach(se=>(se.exercises||[]).forEach(e=>{
+      if(/^OHM Constant Force Sprint 10 yd$/.test(e.name)&&map[e.weight]&&!(se.actuals||{})[e.name]){e.adj={date:'2026-12-18',reason:'Set from the 12/18 OHM ramp',prev:{weight:e.weight},from:'2026-12-18'};e.weight=map[e.weight];}
+    }))));
+  }
   lsSet(key,'1');persist();return 1;
 };
 DS.autoPlan=function(){
@@ -18069,6 +18091,7 @@ DS.install=function(){
     try{const r=DS.chase1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase 1218',e);}
     try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
     try{const r=DS.ryderTop1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder top 1218',e);}
+    try{const r=DS.ryderOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
