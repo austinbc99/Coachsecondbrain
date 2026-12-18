@@ -17611,6 +17611,115 @@ DS.chase1218=function(){
   persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
   return 1;
 };
+/* Ryder Brady — new athlete, VALD 18 Dec 2026. Lacrosse (also hockey). 12-wk pre-season: speed, dodging, muscle (2x/wk, Dec 21 – Mar 14).
+   Elite reactive (hop RSI 2.82, 95th; hop force 5708 N, 98th) but braking is one-sided: SL jump braking R 25.0 N·s (37th) vs L 38.1 (76th),
+   34% L; hop force asym 16% L. Right leg plants first, 3 R / 2 L on single-leg and dodge work. Groin pop at NHSLS hockey Nov 20:
+   Copenhagen every Day A, groin rule on dodges. Phases: Build (hypertrophy, wk 1-4) > Strength (wk 5-8) > Power + Game Speed (wk 9-12).
+   No sprint, COD or OHM on file: wk 1 is the baseline; retest wk 4, 8, 12. */
+DS.ryderProg=function(){
+  const X=(pair,name,block,sets,reps,weight,rest,tier,tempo)=>({pair,name,block,sets:String(sets),reps:String(reps),weight:String(weight),tempo:tempo||'',rpe:'',rest,cue:'',why:'',tier:tier||'',src:'coach'});
+  const RB='3 R / 2 L';
+  const RPE=['RPE 6','RPE 7','RPE 8','RPE 6'];
+  const POST='Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Adductor Rock-Back 8/side';
+  const PH=['Build','Strength','Power + Game Speed'];
+  const W=[];
+  for(let w=1;w<=12;w++){const p=Math.floor((w-1)/4),k=(w-1)%4;W.push({week:w,p,k,test:w===1||k===3,phase:w===1?'Baseline + Build':k===3?(w===12?'Retest + Taper':'Retest'):PH[p]});}
+  const main=[[[3,10],[4,10],[4,8],[3,8]],[[4,6],[4,6],[5,5],[3,5]],[[4,4],[4,3],[4,3],[3,3]]];
+  const acc=[[3,'10'],[3,'8'],[3,'6']];
+  const ohm=['30–40 lb','40–50 lb','20–30 lb'];
+
+  const dayA=w=>{
+    const {p,k}=w,r=RPE[k],m=main[p][k],A=acc[p];
+    const ex=[X('A1','Warm-Up (Rule 1) + Adductor Squeeze ISO 2 × 10 s','Movement Prep',1,'8 min','BW','—','PREP')];
+    if(w.test){
+      ex.push(X('B1','10 yd Sprint — Test (laser)','Speed / COD',3,1,'Max','2 min','CE'),
+              X('B2','OHM Constant Force Ramp 10 yd','Speed / COD',3,'1 each load','20 / 40 / 60 lb','2 min','CE'));
+    }else{
+      ex.push(X('B1',['Falling Start 10 yd','3-Point Start 10 yd','3-Point Start 15 yd'][p],'Speed / COD',[4,5,5][k],1,'Max (laser)','60 s','SDE'),
+              X('B2',p===2?'OHM Sprint 10 yd → Free Sprint 10 yd (contrast)':'OHM Constant Force Sprint 10 yd','Speed / COD',[3,4,4][k],p===2?'1 + 1':1,ohm[p],'90 s','SDE'));
+    }
+    ex.push(X('C1',['Split Dodge: 5 yd → Plant → 5 yd Burst (stick)','Roll Dodge → 10 yd Burst (stick)','Split → Roll Dodge → 10 yd Burst (stick)'][p],'Speed / COD',w.test?'2 R / 2 L':RB,1,'Max','45 s','CE'),
+            X('C2',['Lateral Bound → Stick','Lateral Bound → 5 yd Sprint','Depth Jump → Lateral Cut'][p],'Plyo / Reactive',w.test?'2 R / 2 L':RB,[3,2,2][p],p===2?'12 in':'BW','45 s','SPE'),
+            X('D1','Rotational Med Ball Shot Put','Throw / Power',w.test?2:3,'3/side','6 lb','45 s','SPE'),
+            X('E1','Trap Bar Deadlift','Primary Strength',m[0],m[1],r,'2 min','GPE',p===0?'2/0/X':'0/0/X'),
+            X('E2',p===2?'Trap Bar Jump (contrast)':'DB Bench Press','Primary Strength',p===2?m[0]:(w.test?2:A[0]),p===2?3:A[1],p===2?'Bar + 20–40 lb':'DB · '+r,p===2?'—':'75 s',p===2?'SPE':'GPE',p===2?'':'2/0/1'),
+            X('F1','RFESS','Primary Strength',w.test?'2 R / 2 L':RB,A[1],'DB · '+r,'60 s','GPE','2/0/1'),
+            X('F2','1-Arm DB Row','Accessory',w.test?2:A[0],A[1]+'/side','DB · '+r,'45 s','GPE'),
+            X('G1','Nordic Hamstring Curl, Assisted','Accessory',w.test?2:3,[[3,4,5,3],[4,5,5,3],[3,3,3,2]][p][k],'Band','60 s','GPE','3/0/0'),
+            X('G2',p===0?'Copenhagen Plank, Short Lever':'Copenhagen Plank, Long Lever','Accessory',2,['20 s/side','20 s/side','25 s/side'][p],'BW','30 s','SPE'),
+            X('H1',POST,'Post Work',1,'4 min','BW','—','PREP'));
+    return ex;
+  };
+
+  const dayB=w=>{
+    const {p,k}=w,r=RPE[k],m=main[p][k],A=acc[p];
+    const ex=[X('A1','Warm-Up (Rule 1)','Movement Prep',1,'8 min','BW','—','PREP'),
+              X('A2','Lateral A-Skip + Crossover Skip','Movement Prep',2,'10 yd/side','BW','30 s','PREP')];
+    if(w.test){
+      ex.push(X('B1','Braking Test: 10 yd → Stop (laser)','Speed / COD',2,1,'Max','2 min','CE'),
+              X('B2','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max (laser)','2 min','CE'));
+    }else{
+      ex.push(X('B1',['Decel: 10 yd → 3-Step Stop','Decel: 15 yd → 2-Step Stop','Decel: 20 yd → Stop → Backpedal 5 yd'][p],'Speed / COD',[3,4,4][k],1,'Max','60 s','SDE'),
+              X('B2',['Face Dodge → 10 yd Burst (stick)','Question Mark Dodge → 10 yd Burst (stick)','Reactive Dodge off Coach Point (stick)'][p],'Speed / COD',RB,1,'Max','45 s','CE'));
+    }
+    ex.push(X('B3',w.test?'AssaultRunner Top Speed — Test (mph)':'AssaultRunner: 10 s Build + 10 s Top Speed','Speed / COD',w.test?2:[[3,3,4],[4,4,5],[4,5,5]][p][k],1,'Max mph','3 min','SDE'),
+            X('C1',['SL Hop → Stick','Continuous Lateral Bound','Lateral Bound → Dodge (stick)'][p],'Plyo / Reactive',w.test?'2 R / 2 L':RB,[3,4,2][p],'BW','45 s','SPE'),
+            X('D1','Med Ball Scoop Toss','Throw / Power',w.test?2:3,3,'10 lb','45 s','SPE'),
+            X('E1',p===0?'Goblet Squat':'Front Squat','Primary Strength',m[0],m[1],(p===0?'DB · ':'BB · ')+r,'2 min','GPE',p===0?'3/0/1':'2/0/X'),
+            X('E2','Chin-Up','Primary Strength',w.test?2:3,['6–8','5–6','4–5'][p],p===0?'BW / Band':'BW / +DB','75 s','GPE','2/0/1'),
+            X('F1','SL RDL','Primary Strength',w.test?'2 R / 2 L':RB,A[1],'DB · '+r,'60 s','GPE','3/0/1'),
+            X('F2','Half-Kneeling DB Shoulder Press','Accessory',w.test?2:A[0],A[1]+'/side','DB · '+r,'45 s','GPE'),
+            X('G1','Long-Lever SL Hamstring Bridge ISO','Accessory',2,'30 s/side','BW','30 s','GPE'),
+            X('H1',POST,'Post Work',1,'4 min','BW','—','PREP'));
+    return ex;
+  };
+
+  return {programVersion:'ryder-dec26-v1',source:'Lax Pre-Season: Speed + Dodging + Muscle (12 wk, 2x/wk, to March)',
+    goal:'Faster, sharper dodges and more muscle for lacrosse season',
+    season:'Off-Season',loading:'rpe',weeks:12,phase:'Build > Strength > Power + Game Speed',
+    primaryGoals:['10 yd, 505 and braking baselines in wk 1, faster at every retest','Right-leg braking up: SL jump braking R 25.0 N·s (37th) toward L 38.1 (76th)','Muscle: main lifts 8–10 reps in wk 1–4, then 5–6, then 3–4','CMJ RSI-mod past 0.43 (51st)'],
+    valdFlags:['SL jump eccentric braking impulse L 38.1 N·s (76th) / R 25.0 (37th), asym 34% L','Hop test RSI 2.82 (95th); peak force 5708 N (98th), asym 16% L','SL hop height L 11.3 cm (56th) / R 10.6 (51st), asym 6.5% L','SL land and hold L 693 N / R 700 N, asym 1%','CMJ RSI-mod 0.43 m/s (51st)','Groin pop at hockey (NHSLS) Nov 20 2026'],
+    rules:['2x/week: Days A + B, 48 h apart. A 1x week is Day A only.',
+      'Week 1 is the baseline: 10 yd, OHM ramp, braking test, 505 and AssaultRunner top speed. Set the OHM load from the ramp.',
+      'Right leg first. Single-leg and dodge work stays 3 R / 2 L until SL jump braking asym is under 15%.',
+      'Groin rule: any pull in the hip crease or groin on a dodge or bound, that drill is done for the day. Copenhagen and adductor squeeze stay in.',
+      'Dodges with a stick at full speed. End the set when the burst slows.',
+      'Retest weeks 4, 8 and 12: tests first, then the session at reduced sets. VALD again at weeks 8 and 12. Week 12 is the taper into season.',
+      '75-min cap, push for 60. Cut order: G1, F2, D1, one set E2. Never cut B, C or E1.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,focus:w.phase,days:[
+      {day:'Day A',sessions:[{type:w.test?'Sprint Tests + Dodging + Lower Strength':'Acceleration + Dodging + Lower Strength',warmup:'',exercises:dayA(w)}]},
+      {day:'Day B',sessions:[{type:w.test?'Game-Speed Tests + Top Speed + Strength':'Decel + Dodging + Top Speed + Strength',warmup:'',exercises:dayB(w)}]}]}))};
+};
+DS.RYDER_VALD={test_date:'2026-12-18',sl_jump_brake_l:38.1,sl_jump_brake_r:25.0,sl_jump_brake_l_pct:76,sl_jump_brake_r_pct:37,asy:34,asys:'L',
+  hop_rsi:2.82,hop_rsi_pct:95,hop_force:5708,hop_force_pct:98,hop_force_asym:16,sl_hop_height_l:11.3,sl_hop_height_r:10.6,
+  sl_land_hold_l:693,sl_land_hold_r:700,cmj_rsimod:0.43,cmj_rsimod_pct:51};
+DS.ryder1218=function(){
+  const key='ds_ryder_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.programs||!window.CRX||!CRX.install)return -1;
+  const info={sport:'Lacrosse / Hockey',status:'Off-Season',age:'15',sex:'M',goals:'Faster, sharper dodges and more muscle for lacrosse season (2x/week to March)'};
+  let a=DS.match('Ryder Brady');
+  if(!a){a={id:'ds-ryder-brady',created:DS.today(),first:'Ryder',last:'Brady',position:'',notes:'Groin pop at NHSLS hockey Nov 20 2026.',vald:{}};Object.assign(a,info);S.athletes.push(a);}
+  else{['status','goals','sport','age','sex'].forEach(k=>{if(!a[k])a[k]=info[k];});}
+  if(!a.vald)a.vald={};Object.assign(a.vald,DS.RYDER_VALD);
+  if(!S.sessions||typeof S.sessions!=='object')S.sessions={};
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-12-18'&&/^VALD/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-18',
+      notes:'VALD 18 Dec 2026: SL jump eccentric braking impulse L 38.1 N·s (76th) / R 25.0 N·s (37th), asym 34% L; hop test RSI 2.82 (95th), peak force 5708 N (98th), asym 16% L; SL hop height L 11.3 cm (56th) / R 10.6 cm (51st), asym 6.5% L; SL land and hold L 693 N / R 700 N, asym 1%; CMJ RSI-mod 0.43 m/s (51st). No sprint, COD or OHM on file.',
+      updates:{sl_jump_brake_l:38.1,sl_jump_brake_r:25.0,asy:34,hop_rsi:2.82,cmj_rsimod:0.43}});
+  const r=CRX.install(a,DS.ryderProg());
+  if(r!=='same'){const p=S.programs[a.id];if(p){p._llHam=DS.today();p.up1214=true;}}
+  try{
+    if(DS.today()==='2026-12-18'&&window.TD&&TD.plan&&TD.setPlan){
+      const cur=TD.plan('2026-12-18');const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+      if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,'2026-12-18');}
+    }
+  }catch(e){console.warn('[DS] ryder plan',e);}
+  lsSet(key,'1');
+  persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -17946,6 +18055,7 @@ DS.install=function(){
     try{const r=DS.today1216();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1216',e);}
     try{const r=DS.cailyn1216();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] cailyn 1216',e);}
     try{const r=DS.chase1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase 1218',e);}
+    try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
