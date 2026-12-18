@@ -17754,6 +17754,21 @@ DS.ryderOhm1218=function(){
   }
   lsSet(key,'1');persist();return 1;
 };
+/* Dec 18: Ryder OHM Constant Force ramp, round 2 → best rep per load (fastest) */
+DS.ryderOhm2_1218=function(){
+  const key='ds_ryder_ohm2_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_ryder_ohm_1218')!=='1')return -1;
+  const a=DS.match('Ryder Brady');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^OHM Constant Force ramp 18 Dec 2026 \(round 2\)/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-18',
+      notes:'OHM Constant Force ramp 18 Dec 2026 (round 2): 20 lb → 131 lb @ 11.0 mph; 40 lb → 147 lb @ 8.6 mph; 60 lb → 182 lb @ 7.8 mph. Best of 2 rounds (fastest): 20 lb 131 @ 11.0, 40 lb 145 @ 9.4 (15% slower), 60 lb 182 @ 7.8 (29% slower). Training load stays 40 lb.',
+      updates:{ohm_cf20:131,ohm_cf40:145,ohm_cf60:182,ohm_cf20_mph:11.0,ohm_cf40_mph:9.4,ohm_cf60_mph:7.8}});
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,{ohm_cf20:131,ohm_cf40:145,ohm_cf60:182,ohm_cf20_mph:11.0,ohm_cf40_mph:9.4,ohm_cf60_mph:7.8,ohm_cf_date:'2026-12-18'});
+  lsSet(key,'1');persist();return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18092,6 +18107,7 @@ DS.install=function(){
     try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
     try{const r=DS.ryderTop1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder top 1218',e);}
     try{const r=DS.ryderOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm 1218',e);}
+    try{const r=DS.ryderOhm2_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm2 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
