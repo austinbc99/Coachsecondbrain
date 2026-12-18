@@ -17784,6 +17784,35 @@ DS.ryderOhm3_1218=function(){
   Object.assign(a.vald,{ohm_cf20:137,ohm_cf40:145,ohm_cf60:182,ohm_cf20_mph:11.1,ohm_cf40_mph:9.4,ohm_cf60_mph:7.8,ohm_cf_date:'2026-12-18'});
   lsSet(key,'1');persist();return 1;
 };
+/* Dec 18: Leighton OHM Constant Force ramp, 3 rounds. Best 40 lb is 28% slower than best 20 lb → sprint loads come down to ~15% slowdown (30–35 lb) on days not yet logged */
+DS.leightonOhm1218=function(){
+  const key='ds_leighton_ohm_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_cf_lb_1201')!=='1')return -1;
+  const a=DS.match('Leighton Brady');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^OHM Constant Force ramp 18 Dec/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-18',
+      notes:'OHM Constant Force ramp 18 Dec 2026 (3 rounds): 20 lb → 109 lb @ 10.5 mph, 97.2 @ 10.4, 98.4 @ 11.1; 40 lb → 126.9 @ 7.7, 120 @ 8.0, 134 @ 7.8; 60 lb → 172 @ 5.1, 187 @ 5.9, 160 @ 5.6. Best (fastest): 20 lb 98.4 @ 11.1, 40 lb 120 @ 8.0 (28% slower), 60 lb 187 @ 5.9 (47% slower). Sprint loads lowered to 30–35 lb.',
+      updates:{ohm_cf20:98.4,ohm_cf40:120,ohm_cf60:187,ohm_cf20_mph:11.1,ohm_cf40_mph:8.0,ohm_cf60_mph:5.9}});
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,{ohm_cf20:98.4,ohm_cf40:120,ohm_cf60:187,ohm_cf20_mph:11.1,ohm_cf40_mph:8.0,ohm_cf60_mph:5.9,ohm_cf_date:'2026-12-18'});
+  const p=S.programs[a.id];
+  if(p&&p.programVersion==='leighton-dec26-b1'){
+    const map={'Day A':{2:'30 lb',3:'35 lb',4:'25 lb',5:'35 lb'},'Day B':{2:'30 lb',3:'30 lb',4:'25 lb',5:'35 lb'}};
+    (p.weeks_data||[]).forEach(w=>(w.days||[]).forEach(d=>{
+      const m=map[d.day],to=m&&m[w.week];if(!to)return;
+      const act=(p.actuals||{})['wk'+w.week]||{};
+      if(Object.keys(act).some(k=>k.indexOf(d.day+'-')===0&&act[k]))return; // day already logged
+      (d.sessions||[]).forEach(se=>(se.exercises||[]).forEach(e=>{
+        if(!/^OHM Constant Force Sprint/.test(e.name||'')||/\//.test(String(e.weight))||e.weight===to)return;
+        e.adj={date:'2026-12-18',reason:'12/18 OHM ramp: 40 lb was 28% slower than 20 lb',prev:{weight:e.weight},from:'2026-12-18'};
+        e.weight=to;
+      }));
+    }));
+  }
+  lsSet(key,'1');persist();return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18124,6 +18153,7 @@ DS.install=function(){
     try{const r=DS.ryderOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm 1218',e);}
     try{const r=DS.ryderOhm2_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm2 1218',e);}
     try{const r=DS.ryderOhm3_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm3 1218',e);}
+    try{const r=DS.leightonOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leighton ohm 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
