@@ -20556,10 +20556,10 @@ DUKE.css=function(){return ''
   +'thead tr:nth-child(2) th{background:#d9d9d9;color:#111;}'
   +'th.ord,td.ord{width:24px;text-align:center;font-weight:700;} th.exh{width:21%;text-align:left;} th.rest,td.rest{width:38px;text-align:center;}'
   +'td.exn{font-weight:700;font-size:8.3px;line-height:1.2;} .swap{font-weight:400;font-style:italic;font-size:7px;color:#333;} td.rest{font-size:7.5px;}'
-  +'td.c{text-align:center;font-size:8px;} td.ld{font-size:7.5px;} td.wt{width:30px;background:#fff;}'
+  +'td.c{text-align:center;font-size:8px;} td.ld{font-size:7.5px;} td.wt,th.wt{width:58px;background:#fff;}'
   +'thead th.wt{background:#bdbdbd;} td.off{color:#999;background:#f2f2f2;}'
   +'tr.band td{background:#e6e6e6;font-weight:700;font-size:7px;letter-spacing:1.6px;text-transform:uppercase;padding:1px 6px;}'
-  +'tbody tr{height:16px;} tr.chk td{font-size:7.5px;color:#333;text-align:center;} tr.chk td.exn{text-align:left;}'
+  +'tbody tr{height:23px;} tbody tr.band{height:auto;} tr.chk td{font-size:7.5px;color:#333;text-align:center;} tr.chk td.exn{text-align:left;}'
   +'footer{display:flex;gap:10px;margin-top:5px;font-size:7.5px;}'
   +'.rpe{flex:1.2;border:1.5px solid #111;padding:4px 6px;display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;}'
   +'.rpe b,.rules b{display:block;width:100%;font-size:7.5px;letter-spacing:1.4px;text-transform:uppercase;}'
@@ -20568,6 +20568,12 @@ DUKE.css=function(){return ''
   +'@media screen{body{background:#888;padding:12px;} .page{background:#fff;width:11in;min-height:8.5in;margin:0 auto 12px;padding:9mm;}}';
 };
 
+// rows are tall enough to write in; a page that would spill onto a second sheet gets its rows tightened (never under 15px)
+DUKE.fitJs='<script>(function(){var L=730;[].forEach.call(document.querySelectorAll(".page"),function(pg){'
+  +'var f=pg.firstElementChild,l=pg.lastElementChild;if(!f||!l)return;'
+  +'var H=function(){return l.getBoundingClientRect().bottom-f.getBoundingClientRect().top;};'
+  +'var rows=pg.querySelectorAll("tbody tr:not(.band)"),h=23;'
+  +'while(H()>L&&h>15){h--;[].forEach.call(rows,function(r){r.style.height=h+"px";});}});})();<\/script>';
 DUKE.html=function(p,name){
   const wd=p.weeks_data||[];
   if(!wd.length)return '';
@@ -20590,7 +20596,7 @@ DUKE.html=function(p,name){
     for(let si=0;si<nS;si++)groups.forEach((g,gi)=>out.push(page(p,name,g,di,si,gi+1,groups.length)));
   }
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light">'
-    +'<title>'+esc(name)+' — Program</title><style>'+DUKE.css()+'</style></head><body>'+out.join('')+'</body></html>';
+    +'<title>'+esc(name)+' — Program</title><style>'+DUKE.css()+'</style></head><body>'+out.join('')+DUKE.fitJs+'</body></html>';
 };
 
 if(window.PB){
