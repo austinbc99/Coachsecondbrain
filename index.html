@@ -17720,6 +17720,18 @@ DS.ryder1218=function(){
   persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
   return 1;
 };
+/* Ryder Brady: AssaultRunner top speed 20.3 mph, 18 Dec 2026 (baseline) */
+DS.ryderTop1218=function(){
+  const key='ds_ryder_top_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_ryder_1218')!=='1')return -1;
+  const a=DS.match('Ryder Brady');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>s.date==='2026-12-18'&&/^Top speed/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-18',notes:'Top speed 18 Dec 2026: 20.3 mph (AssaultRunner baseline).',updates:{top_speed_mph:20.3}});
+  if(!a.vald)a.vald={};a.vald.top_speed_mph=20.3;
+  lsSet(key,'1');persist();return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18056,6 +18068,7 @@ DS.install=function(){
     try{const r=DS.cailyn1216();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] cailyn 1216',e);}
     try{const r=DS.chase1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase 1218',e);}
     try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
+    try{const r=DS.ryderTop1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder top 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
