@@ -17849,6 +17849,64 @@ DS.gracieKnee1218=function(){
   try{if(DS.today()===date&&TD.plan&&TD.setPlan){const cur=TD.plan(date)||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,date);}}}catch(e){}
   lsSet(key,'1');persist();return 1;
 };
+/* Noelle Tybur — Block 2 (4 wk, 1x/wk, off-season lacrosse midfield), built Dec 18 2026. Triphasic block with Maeve (Sep 15) is done
+   and nothing replaced it; Nov 10 retest never reached the app → week 1 (today) re-baselines.
+   Big OHM peaks, inconsistent floor → transition zone (constant force 10–18 lb) + 4% drop-off rule on repeat sprints.
+   Heavy on her feet → fast-feet + short-contact work every session. Midfield → repeat sprints. Front squat main lift.
+   Lifts outside FitClub → speed-first, one main lift, low single-leg volume. */
+DS.noelleProg=function(){
+  const X=DS.blockX;
+  const W=[
+    {week:1,phase:'Baseline',rpe:'RPE 6',s:3,top:2,ohm:'10 / 14 / 18 lb',test:true},
+    {week:2,phase:'Build',rpe:'RPE 7',s:4,top:3,ohm:'14 lb'},
+    {week:3,phase:'Build',rpe:'RPE 8',s:4,top:3,ohm:'16 lb'},
+    {week:4,phase:'Retest',rpe:'RPE 6',s:3,top:2,ohm:'10 / 14 / 18 lb',test:true}];
+  return {programVersion:'noelle-dec26-b2',source:'Block 2 — Repeat Speed + Fast Feet (4 wk, 1x/wk)',
+    goal:'Faster and lighter on her feet, every rep as fast as the best one; midfield repeat speed',
+    season:'Off-Season',loading:'rpe',weeks:4,
+    primaryGoals:['10 yd + 505 L/R + repeat 10 yd baseline wk 1, retest wk 4','Repeat 10 yd: every rep within 4% of the best','Top speed (AssaultRunner) up from wk 1','Front squat bar speed up at the same load'],
+    valdFlags:['OHM: big peaks (892 W) with an inconsistent floor; repeat quality is the limiter','Nov 10 retest not in the app: re-baseline wk 1','BW 140 lb (Sep 2026)'],
+    rules:['4% drop-off rule: a repeat sprint set ends when a rep is more than 4% slower than her best rep that day.',
+      'Lifts outside FitClub: if she trained legs in the last 48 h, front squat drops to RPE 6 and RFESS comes out.',
+      'Even sets L/R until the wk 1 SL jump says otherwise (over 10% asym → 3 / 2 toward the weak side).',
+      '60-min cap; cut order: F3, D2, one set E1. Never cut B2, B4 or C3.'],
+    weeks_data:W.map(w=>({week:w.week,phase:w.phase,days:[
+      {day:'Session',sessions:[{type:w.test?'Speed Baseline + Strength':'Repeat Speed + Fast Feet + Strength',warmup:'',exercises:[
+        X('A1','Warm-Up (Rule 1)','Movement Prep',1,'10 min','BW','—'),
+        X('A2','Fast Feet: Line Hops F/B + L/R','Movement Prep',2,'10 s each','BW','30 s'),
+        ...(w.test?[X('A3',w.week===1?'VALD: CMJ + SL Jump + Hop Test — Baseline':'VALD: CMJ + SL Jump + Hop Test — Retest','Movement Prep',1,'3 + 3/side + 1','BW','30 s')]:[]),
+        X('B1','Wall Drive March','Speed / COD',2,'5/side','BW','30 s'),
+        X('B2',w.test?'10 yd Sprint — Test (laser)':'Falling Start 10 yd','Speed / COD',w.test?3:4,1,w.test?'Max':'BW',w.test?'2 min':'60 s'),
+        X('B3',w.test?'OHM Constant Force Ramp 10 yd — 10 / 14 / 18 lb':'OHM Constant Force Sprint 10 yd','Speed / COD',w.test?3:4,w.test?'1 each load':1,w.ohm,w.test?'2 min':'90 s'),
+        X('B4',w.test?'Repeat 10 yd — Test (laser, 4% rule)':'Repeat 10 yd Sprint (laser, 4% rule)','Speed / COD',1,w.test?6:[0,6,8][w.week-1]||6,'Max','30 s / 3 min after'),
+        ...(w.test?[
+          X('C1','505 — Test (L + R turn)','Speed / COD',2,'1/side','Max','2 min')]:[
+          X('C1',w.week===2?'Shuffle 3 yd → Crossover → 5 yd Sprint':'Mirror Drill, 5 yd Box (react to coach)','Speed / COD',3,w.week===2?'1/side':'6 s','BW','60 s'),
+          X('C2','Decel: 10 yd → 2-Step Stop','Speed / COD',3,1,'BW','60 s')]),
+        X('C3','AssaultRunner Build → Top Speed','Speed / COD',w.top,'10 s build + 10 s max','Top Speed tab','3:00'),
+        X('D1','Pogo Hops, Quick Contacts','Plyo / Reactive',w.test?2:3,10,'BW','45 s'),
+        X('D2','Lateral Line Hop → Stick','Plyo / Reactive',w.test?2:3,'3/side','BW','45 s'),
+        X('E1','Front Squat','Primary Strength',w.s,3,w.rpe,'2 min'),
+        X('E2','RFESS','Primary Strength',3,5,'DB','60 s'),
+        X('F1','SL RDL','Accessory',3,'6/side','DB','45 s'),
+        X('F2','Copenhagen Plank, Short Lever','Accessory',2,'20 s/side','BW','45 s'),
+        X('F3','Nordic Hamstring Curl','Accessory',2,4,'BW','60 s')]}]}
+    ]}))};
+};
+DS.noelle1218=function(){
+  const key='ds_noelle_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||!Array.isArray(S.athletes)||!S.athletes.length||!S.programs||!window.CRX||!CRX.install)return -1;
+  const a=DS.match('Noelle Tybur')||DS.match('Noelle');if(!a)return -1;
+  if(!a.last)a.last='Tybur';
+  a.status='Off-Season';a.position=a.position||'Midfield';
+  a.blockContext='Block 2 (Dec 18 2026): 4 wk, 1x/week, repeat speed + fast feet. Triphasic block with Maeve finished; week 1 re-baselines.';
+  const st=CRX.install(a,DS.noelleProg());
+  const p=S.programs[a.id];if(p&&st!=='same'){p._llHam=DS.today();p.up1214=true;p.startDate='2026-12-18';p.currentWeek=1;}
+  try{if(DS.today()==='2026-12-18'&&window.TD&&TD.plan&&TD.setPlan){const cur=TD.plan('2026-12-18')||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,'2026-12-18');}}}catch(e){}
+  lsSet(key,'1');persist();try{if(typeof renderAthList==='function')renderAthList();}catch(e){}
+  return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18191,6 +18249,7 @@ DS.install=function(){
     try{const r=DS.ryderOhm3_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm3 1218',e);}
     try{const r=DS.leightonOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leighton ohm 1218',e);}
     try{const r=DS.gracieKnee1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] gracie knee 1218',e);}
+    try{const r=DS.noelle1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] noelle 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
