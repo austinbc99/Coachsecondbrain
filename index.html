@@ -17813,6 +17813,42 @@ DS.leightonOhm1218=function(){
   }
   lsSet(key,'1');persist();return 1;
 };
+/* Dec 18: Gracie's knee flared after the last session → her next unlogged session becomes a knee-quiet session
+   (no landings, cuts, decel or deep knee bend; speed on the bike; hinge + upper). Old rows kept in p.removedEx. */
+DS.gracieKnee1218=function(){
+  const key='ds_gracie_knee_1218';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS()||lsGet('ds_gracie_1214')!=='1'||!window.TD||!TD.next)return -1;
+  const a=S.athletes.find(x=>x.id==='ds-gracie-wells')||DS.match('Gracie Wells');if(!a)return -1;
+  const p=S.programs[a.id];if(!p||p.programVersion!=='gracie-dec26-b1'){lsSet(key,'1');return 0;}
+  const n=TD.next(a.id);if(!n||!n.w||!n.d){lsSet(key,'1');return 0;}
+  const se=(n.d.sessions||[])[0];if(!se)return 0;
+  const X=DS.blockX,date='2026-12-18',why='Knee flared after the last session: knee-quiet session';
+  const ex=[X('A1','Warm-Up: Bike 5 min + Rule 1 floor work (no skips or bounds)','Movement Prep',1,'10 min','BW','—'),
+    X('A2','Knee Check + Spanish Squat Iso','Movement Prep',3,'45 s','Band','45 s'),
+    X('B1','Air Bike Sprint','Speed / COD',6,'6 s','Max','60 s'),
+    X('B2','Sled March, Heavy','Speed / COD',3,'10 yd','RPE 7','90 s'),
+    X('C1','Med Ball Overhead Backward Throw','Throw / Power',3,3,'6 lb','45 s'),
+    X('C2','Rotational Med Ball Scoop Toss','Throw / Power',3,'3/side','6 lb','45 s'),
+    X('D1','Trap Bar RDL','Primary Strength',3,6,'RPE 6','90 s'),
+    X('D2','SL RDL','Primary Strength','3 R / 2 L',6,'DB · RPE 6','60 s'),
+    X('E1','Hip Thrust','Accessory',3,10,'BB','60 s'),
+    X('E2','Chin-Up','Accessory',3,6,'BW / Band','60 s'),
+    X('E3','DB Bench Press','Accessory',3,8,'DB · RPE 7','60 s'),
+    X('F1','Copenhagen Plank, Short Lever','Accessory',2,'15 s/side','BW','45 s'),
+    X('G1','Post Work: 90/90 Switch 6/side · Couch Stretch 30 s/side · Soleus Wall Stretch 30 s/side','Post Work',1,'4 min','BW','—')];
+  ex[3].tempo='';ex[6].tempo='3/0/X';ex[7].tempo='3/1/0';
+  ex.forEach(e=>{e.adj={date,reason:why,prev:{added:true},from:date};});
+  if(!Array.isArray(p.removedEx))p.removedEx=[];
+  (se.exercises||[]).forEach(e=>p.removedEx.push({week:n.w.week,day:n.d.day,ex:e,date,reason:why}));
+  se.exercises=ex;
+  se.type='Knee-Quiet: Bike Speed + Hinge + Upper';
+  se.note='Knee 3/10 or under on every row. Any row over that ends that row. Check swelling tomorrow morning.';
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  S.sessions[a.id].push({date,notes:'Knee flared after the last session. Week '+n.w.week+' '+n.d.day+' swapped for a knee-quiet session (no landings, cuts, decel or deep knee bend).'});
+  try{if(DS.today()===date&&TD.plan&&TD.setPlan){const cur=TD.plan(date)||{};const pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,date);}}}catch(e){}
+  lsSet(key,'1');persist();return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18154,6 +18190,7 @@ DS.install=function(){
     try{const r=DS.ryderOhm2_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm2 1218',e);}
     try{const r=DS.ryderOhm3_1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm3 1218',e);}
     try{const r=DS.leightonOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] leighton ohm 1218',e);}
+    try{const r=DS.gracieKnee1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] gracie knee 1218',e);}
     try{if(!window.UP)again=true;else{const r=UP.runAll();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] '+r+' programs upgraded');}}}catch(e){console.warn('[UP] upgrade',e);}
     try{if(window.UP&&UP.runRetest){const r=UP.runRetest();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] retest order fixed in '+r+' programs');}}}catch(e){console.warn('[UP] retest',e);}
     try{if(window.UP&&UP.fixAudit){const r=UP.fixAudit();if(r<0)again=true;else if(r>0){changed=true;console.log('[UP] audit fixes in '+r+' programs');}}}catch(e){console.warn('[UP] audit',e);}
