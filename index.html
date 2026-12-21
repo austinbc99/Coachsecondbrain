@@ -21473,7 +21473,7 @@ function install(){
 (function(){
 'use strict';
 if(window.GL){return;}
-const GL=window.GL={ver:'1.1'};
+const GL=window.GL={ver:'1.2'};
 const KEY='gl_theme', LOOKS=['glass','calm','editorial'];
 GL.get=function(){try{const v=localStorage.getItem(KEY);return v==='off'||LOOKS.includes(v)?v:'glass';}catch(e){return 'glass';}};
 GL.set=function(v){try{localStorage.setItem(KEY,v);}catch(e){} GL.apply();};
@@ -21491,7 +21491,8 @@ ${P}:root{
   --gl-disp:'SF Pro Display',-apple-system,'Inter','Segoe UI',Roboto,Arial,sans-serif;
   --gl-head:var(--gl-disp);
   --gl-r:22px;
-  --bg:transparent; --bg2:rgba(255,255,255,.06); --bg3:rgba(255,255,255,.10); --bg4:rgba(255,255,255,.14);
+  --bg:#1a2744; --bg2:rgba(30,44,76,.92); --bg3:rgba(42,58,96,.94); --bg4:rgba(54,72,114,.96);
+  --gl-solid:rgba(20,31,58,.93);
   --border:var(--gl-line); --border2:var(--gl-line2);
   --text:#fff; --text2:var(--gl-ink2); --text3:var(--gl-ink3);
   --glass:var(--gl-card); --well:rgba(255,255,255,.07);
@@ -21503,6 +21504,7 @@ ${P}[data-gl="calm"]:root{
   --gl-card:rgba(20,28,48,.42); --gl-card2:rgba(30,40,64,.5);
   --gl-line:rgba(255,255,255,.10); --gl-line2:rgba(255,255,255,.18);
   --gl-blur:blur(30px) saturate(110%);
+  --bg:#151d30; --gl-solid:rgba(16,22,38,.94);
   --gl-ink2:rgba(225,232,245,.7); --gl-ink3:rgba(210,220,240,.46);
 }
 ${P}[data-gl="editorial"]:root{
@@ -21512,6 +21514,7 @@ ${P}[data-gl="editorial"]:root{
   --gl-head:'Iowan Old Style','Charter','Georgia','Times New Roman',serif;
   --gl-ink2:rgba(236,232,224,.74); --gl-ink3:rgba(236,232,224,.5);
   --gl-accbg:#ece6da; --gl-accink:#121318;
+  --bg:#0f1014; --bg2:rgba(24,25,31,.96); --bg3:rgba(34,35,42,.97); --bg4:rgba(46,47,56,.98); --gl-solid:rgba(13,14,18,.97);
 }
 
 /* ---- the sky ---- */
@@ -21577,6 +21580,9 @@ ${P} .mo,${P} #crx-ex,${P} #crx-menu-bg{background:rgba(8,14,32,.45) !important;
 ${P} .modal,${P} #ai-panel,${P} #crx-menu,${P} #crx-ex .crx-ex-box{background:rgba(32,44,74,.72) !important;border:1px solid var(--gl-line2) !important;border-radius:24px !important;-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);}
 ${P}[data-gl="editorial"] .modal,${P}[data-gl="editorial"] #ai-panel,${P}[data-gl="editorial"] #crx-menu,${P}[data-gl="editorial"] #crx-ex .crx-ex-box{background:rgba(16,17,22,.95) !important;border-radius:8px !important;}
 ${P} #toast{background:rgba(32,44,74,.85) !important;border:1px solid var(--gl-line2) !important;border-left:3px solid #fff !important;border-radius:14px !important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);}
+
+/* full-screen pickers/reviews: solid frosted panel so the page behind can't show through */
+${P} #td-pick,${P} #rv-ov{background:var(--gl-solid) !important;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);}
 
 /* ---- look switcher ---- */
 #gl-switch{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);margin-right:10px;flex:none;}
