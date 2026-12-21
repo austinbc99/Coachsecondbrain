@@ -21473,7 +21473,7 @@ function install(){
 (function(){
 'use strict';
 if(window.GL){return;}
-const GL=window.GL={ver:'1.0'};
+const GL=window.GL={ver:'1.1'};
 const KEY='gl_theme', LOOKS=['glass','calm','editorial'];
 GL.get=function(){try{const v=localStorage.getItem(KEY);return v==='off'||LOOKS.includes(v)?v:'glass';}catch(e){return 'glass';}};
 GL.set=function(v){try{localStorage.setItem(KEY,v);}catch(e){} GL.apply();};
@@ -21518,10 +21518,10 @@ ${P}[data-gl="editorial"]:root{
 ${P}{background:#22324f !important;background-image:none !important;}
 ${P} body{background:transparent !important;background-image:none !important;}
 ${P} #shell{position:relative;z-index:1;}
-#gl-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#22324f url('glass-bg.jpg') center 38%/cover no-repeat;}
+#gl-bg{position:fixed;inset:0;z-index:0;transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden;pointer-events:none;background:#22324f url('glass-bg.jpg') center 38%/cover no-repeat;}
 #gl-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,24,50,.34) 0%,rgba(14,24,50,.26) 45%,rgba(8,12,26,.5) 100%);}
 html:not([data-gl]) #gl-bg{display:none;}
-${P}[data-gl="calm"] #gl-bg{filter:blur(26px) saturate(.85) brightness(.72);transform:scale(1.08);}
+${P}[data-gl="calm"] #gl-bg{filter:blur(26px) saturate(.85) brightness(.72);transform:translateZ(0) scale(1.08);}
 ${P}[data-gl="editorial"] #gl-bg{filter:grayscale(.35) brightness(.45);}
 ${P}[data-gl="editorial"] #gl-bg::after{background:linear-gradient(180deg,rgba(10,10,14,.55),rgba(10,10,14,.82));}
 ${P} #shell,${P} #pages,${P} #topbar,${P} #nav-wrap,${P} .page{background:transparent !important;}
@@ -21710,7 +21710,7 @@ GL.mountSwitch=function(){
 GL.mountCSS=function(){
   let st=document.getElementById('gl-css');
   if(!st){st=document.createElement('style');st.id='gl-css';st.textContent=CSS;}
-  if(st!==document.head.lastElementChild)document.head.appendChild(st);   // stay last
+  if(!st.isConnected)document.head.appendChild(st);   // added once, never moved: wins on specificity (moving a <style> restyles the whole page = flashing)
   if(!document.getElementById('gl-bg')){const d=document.createElement('div');d.id='gl-bg';d.setAttribute('aria-hidden','true');document.body.insertBefore(d,document.body.firstChild);}
 };
 
@@ -21727,11 +21727,8 @@ GL.install=function(){
   const tc=document.querySelector('meta[name="theme-color"]'); if(tc&&!tc.dataset.glOrig)tc.dataset.glOrig=tc.content;
   GL.mountCSS(); GL.decorateNav(); GL.apply();
   let q=false;
-  const tick=()=>{q=false;GL.decorateNav();GL.headline();GL.mountSwitch();
-    const st=document.getElementById('gl-css'); if(st&&st!==document.head.lastElementChild)document.head.appendChild(st);};
+  const tick=()=>{q=false;GL.decorateNav();GL.headline();GL.mountSwitch();};
   new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(tick);}}).observe(document.body,{childList:true,subtree:true});
-  let moves=0; setInterval(()=>{moves=0;},2000);   // never fight another always-last stylesheet
-  new MutationObserver(()=>{const st=document.getElementById('gl-css');if(st&&st!==document.head.lastElementChild&&moves++<5)document.head.appendChild(st);}).observe(document.head,{childList:true});
   return true;
 };
 (function boot(n){let ok=false;try{ok=GL.install();}catch(e){console.warn('[GL] install',e);} if(!ok&&n<20)setTimeout(()=>boot(n+1),300);})(0);
