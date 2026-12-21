@@ -21465,7 +21465,8 @@ function install(){
      · The week moves on when every day is done OR a new calendar week (Mon)
        starts after at least one day of it was trained. A missed week
        (nothing logged) does not move the block on.
-   Turn it on/off for any program from its Build view ("Frequency" bar).
+   Turn it on/off for any program from its Build view ("Frequency" bar), or
+   pick Setup → Days/week → "Flex 1–3x" before Generate to build one.
    Fixed programs keep the old next-session logic untouched.
 
    LIV CASEY — 6-wk flex block from VALD (Dec) + 10 yd 1.893 s / 5-10-5 5.041 s,
@@ -21475,7 +21476,7 @@ function install(){
 (function(){
 'use strict';
 if(window.FX)return;
-const FX=window.FX={ver:'1.0'};
+const FX=window.FX={ver:'1.1'};
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 const persist=()=>{try{if(typeof save==='function')save();}catch(e){console.warn('[FX] save',e);}};
@@ -21749,15 +21750,71 @@ FX.liv=function(){
   return 1;
 };
 
+
+/* ═══════════════ BUILDER: "Flex 1–3x" in Setup → Days/week ═══════════════ */
+FX.FLEX_PROMPT='\n\nFREQUENCY: FLEX 1–3x/week (no set days). Build EXACTLY 3 days named "Day A", "Day B", "Day C":\n'
+  +'- Day A = the complete session (speed/COD, plyo, main lower lift, hamstring + adductor work). If the athlete only comes once that week, Day A alone must cover the week.\n'
+  +'- Day B = the 2nd visit: a different speed emphasis and a different main lower lift + upper body. Never repeat Day A.\n'
+  +'- Day C = the 3rd visit, the lightest: low-fatigue speed, throws, single-leg + upper + trunk. Must be safe the day after Day A or B.';
+FX.wantsFlex=ath=>!!(ath&&((FX._pending&&FX._pending===ath.id)||(S.programs[ath.id]&&S.programs[ath.id].flex)));
+FX.addOption=function(){
+  const sel=document.getElementById('prog-days');if(!sel)return false;
+  if(!sel.querySelector('option[value="flex"]')){const o=document.createElement('option');o.value='flex';o.textContent='Flex 1–3x';sel.appendChild(o);}
+  return true;
+};
+FX.wrapBuilder=function(){
+  let ok=true;
+  if(typeof window.buildWeekPrompt==='function'&&!window.buildWeekPrompt._fx){
+    const inner=window.buildWeekPrompt;
+    const w=function(wk,totalWeeks,ath){let b=inner.apply(this,arguments);try{if(FX.wantsFlex(ath))b+=FX.FLEX_PROMPT;}catch(e){}return b;};
+    w._fx=true;window.buildWeekPrompt=w;
+  }
+  if(typeof window.buildRetestWeekPrompt==='function'&&!window.buildRetestWeekPrompt._fx){
+    const inner=window.buildRetestWeekPrompt;
+    const w=function(wk,ath){let b=inner.apply(this,arguments);try{if(FX.wantsFlex(ath))b+=FX.FLEX_PROMPT+'\n- Retest week: tests go on Day A, right after the warm-up.';}catch(e){}return b;};
+    w._fx=true;window.buildRetestWeekPrompt=w;
+  }
+  if(typeof window.genProgram==='function'&&!window.genProgram._fx){
+    const inner=window.genProgram;
+    const w=async function(resumeAthId){
+      const sel=document.getElementById('prog-days');
+      const athId=resumeAthId||(document.getElementById('prog-ath')&&document.getElementById('prog-ath').value);
+      const prev=athId&&S.programs[athId];
+      const flex=resumeAthId?!!(prev&&(prev.flex||(prev._genState&&prev._genState.opts&&prev._genState.opts.flex))):!!(sel&&sel.value==='flex');
+      if(flex)FX._pending=athId;                      // week 1's prompt is built before the first await
+      let pr;try{pr=inner.apply(this,arguments);}catch(e){FX._pending=null;throw e;}
+      const mark=()=>{const p=athId&&S.programs[athId];if(!p)return;p.flex={min:1,max:3};
+        if(p._genState&&p._genState.opts){p._genState.opts.flex=true;p._genState.opts.days=3;}};
+      if(flex)mark();
+      let r;try{r=await pr;}finally{if(FX._pending===athId)FX._pending=null;}
+      if(flex){
+        mark();
+        const p=S.programs[athId];
+        const logged=w=>(p.sessionLog||[]).some(e=>e&&String(e.week)===String(w.week))||[p.actuals,p.done].some(o=>o&&o['wk'+w.week]&&Object.keys(o['wk'+w.week]).length);
+        (p&&p.weeks_data||[]).forEach(w=>{if(logged(w))return;
+          if(Array.isArray(w.days)&&w.days.length>3)w.days=w.days.slice(0,3);
+          (w.days||[]).forEach((d,i)=>{d.day='Day '+'ABC'[i];});});
+        if(p&&Array.isArray(p.rules)&&!p.rules.some(x=>/^Flex 1–3x/.test(x)))p.rules.unshift('Flex 1–3x a week. Day A every week first. Day B on a 2nd visit, Day C on a 3rd. A new week starts each Monday.');
+        else if(p&&!Array.isArray(p.rules))p.rules=['Flex 1–3x a week. Day A every week first. Day B on a 2nd visit, Day C on a 3rd. A new week starts each Monday.'];
+        persist();
+        try{if(typeof showProgDetail==='function'&&document.getElementById('prog-detail'))showProgDetail(athId);}catch(e){}
+      }
+      return r;
+    };
+    w._fx=true;window.genProgram=w;
+  }else if(typeof window.genProgram!=='function')ok=false;
+  return ok;
+};
+
 /* ── boot ── */
 FX.install=function(){
   if(!hasS()||!window.TD||!TD.next)return false;
   FX.mountCSS();
-  FX.wrapNext();FX.wrapDetail();
+  FX.wrapNext();FX.wrapDetail();FX.addOption();FX.wrapBuilder();
   let n=0;
   const work=()=>{
     let r=-1;try{r=FX.liv();}catch(e){console.warn('[FX] liv',e);}
-    FX.wrapNext();FX.wrapDetail();
+    FX.wrapNext();FX.wrapDetail();FX.addOption();FX.wrapBuilder();
     if(r>0){try{if(window.TD&&TD.render&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();}catch(e){}}
     if(r<0&&++n<20)setTimeout(work,3000);
   };
