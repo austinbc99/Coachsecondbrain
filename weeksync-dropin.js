@@ -31,13 +31,20 @@ const hasKeys=o=>!!(o&&typeof o==='object'&&Object.keys(o).length);
 
 /* week pin: coach says "she's on Week N as of date". Logs for Week N and
    later dated before that day no longer count, so Today serves Week N. */
-WS.pinOf=(p,today)=>{const q=p&&p.weekFrom;return q&&q.week&&q.date&&String(today||todayISO())>=q.date?{week:Number(q.week),date:q.date}:null;};
+WS.pinOf=(p,today)=>{const q=p&&p.weekFrom;return q&&q.week&&q.date&&String(today||todayISO())>=q.date?{week:Number(q.week),date:q.date,day:q.day||null}:null;};
 WS.liveLog=function(p,today){
   const pin=WS.pinOf(p,today);
-  return (Array.isArray(p.sessionLog)?p.sessionLog:[]).filter(e=>e&&e.date&&!(pin&&e.date<pin.date&&Number(e.week)>=pin.week));
+  const out=(Array.isArray(p.sessionLog)?p.sessionLog:[]).filter(e=>e&&e.date&&!(pin&&e.date<pin.date&&Number(e.week)>=pin.week));
+  // pinned to a day: after that date, the days before it in that week count as passed
+  if(pin&&pin.day&&String(today||todayISO())>pin.date){
+    const w=p.weeks_data.find(x=>Number(x.week)===pin.week),ds=(w&&w.days)||[],k=ds.findIndex(d=>d.day===pin.day);
+    ds.slice(0,Math.max(0,k)).forEach(d=>{if(!out.some(e=>Number(e.week)===pin.week&&e.day===d.day))out.push({date:pin.date,week:w.week,day:d.day,passed:true});});
+  }
+  return out;
 };
-WS.pin=function(id,week,date){const p=S.programs[id];if(!p)return false;date=date||todayISO();
-  p.weekFrom={week:Number(week),date};p.currentWeek=Number(week);persist();return true;};
+WS.pin=function(id,week,date,day){const p=S.programs[id];if(!p)return false;date=date||todayISO();
+  const old=p.weekFrom,prev=old&&old.date===date&&old.prev?old.prev:{weekFrom:old||null,currentWeek:p.currentWeek||1};
+  p.weekFrom={week:Number(week),date};if(day){p.weekFrom.day=day;p.weekFrom.prev=prev;}p.currentWeek=Number(week);persist();return true;};
 
 /* the week this program should be on today (1-based), or 0 if nothing logged */
 WS.target=function(p,today){
@@ -89,6 +96,11 @@ WS.wrap=function(){
     if(!TD.next._ws){const inner=TD.next;const w=function(athId,date){
       const p=S.programs&&S.programs[athId];const d=date||todayISO();
       if(!p||!WS.pinOf(p,d)||(window.HX&&HX.ctx))return inner.apply(this,arguments);
+      const pin=WS.pinOf(p,d);
+      if(pin.day&&d===pin.date){       // picked for today by hand
+        const wi=p.weeks_data.findIndex(x=>Number(x.week)===pin.week),di=wi<0?-1:(p.weeks_data[wi].days||[]).findIndex(x=>x.day===pin.day);
+        if(di>=0){const w=p.weeks_data[wi],dd=w.days[di];return {athId,p,wi,di,w,d:dd,done:(p.sessionLog||[]).some(e=>e&&e.date===d&&Number(e.week)===pin.week&&e.day===pin.day)};}
+      }
       const real=p.sessionLog;p.sessionLog=WS.liveLog(p,d);
       try{return inner.apply(this,arguments);}finally{p.sessionLog=real;}
     };Object.keys(inner).forEach(k=>{w[k]=inner[k];});w._ws=true;TD.next=w;}
