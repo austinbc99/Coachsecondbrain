@@ -113,12 +113,24 @@ WS.taryn=function(){
   return 1;
 };
 
+/* Dec 22: Austin — Ella Weiss is on Week 2 today (Week 2 Day A) */
+WS.ella=function(){
+  const key='ws_ella_wk2_1222';
+  try{if(localStorage.getItem(key)==='1')return 0;}catch(e){}
+  if(!hasS()||!Array.isArray(S.athletes))return -1;
+  const a=S.athletes.find(x=>x.id==='ds-ella-weiss');if(!a)return -1;
+  const p=S.programs[a.id];if(!p||!Array.isArray(p.weeks_data)||p.weeks_data.length<2)return -1;
+  if(p.programVersion==='ella-dec26-b1'&&!p.weekFrom&&(p.currentWeek||1)<2)WS.pin(a.id,2,'2026-12-22');   // once, across devices
+  try{localStorage.setItem(key,'1');}catch(e){}
+  return 1;
+};
+
 WS.install=function(){
   if(!hasS()||!window.TD)return false;
   WS.wrap();
   let n=0;
-  const work=()=>{WS.wrap();let r=-1;try{r=WS.taryn();}catch(e){console.warn('[WS] taryn',e);}const c=WS.syncAll()+(r>0?1:0);if(c){try{if(TD.render&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();}catch(e){}}
-    if(++n<6||(r<0&&n<20))setTimeout(work,5000);};   // repeat after cloud pull + seeds land
+  const work=()=>{WS.wrap();let r=-1;try{r=WS.taryn();}catch(e){console.warn('[WS] taryn',e);}let r2=-1;try{r2=WS.ella();}catch(e){console.warn('[WS] ella',e);}const c=WS.syncAll()+(r>0?1:0)+(r2>0?1:0);if(c){try{if(TD.render&&(!S.page||S.page==='today'||S.page==='dash'))TD.render();}catch(e){}}
+    if(++n<6||((r<0||r2<0)&&n<20))setTimeout(work,5000);};   // repeat after cloud pull + seeds land
   setTimeout(work,9500);
   console.log('[WS] week sync v'+WS.ver);
   return true;
