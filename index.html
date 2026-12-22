@@ -17964,6 +17964,21 @@ DS.tarynOhm1221=function(){
   Object.assign(a.vald,{ohm_cf40:110,ohm_cf40_mph:8.7,ohm_cf_date:'2026-12-21'});
   lsSet(key,'1');persist();return 1;
 };
+/* Dec 22: Ella Weiss OHM Constant Force Sprint 4 x 10 yd @ 40 lb (Wk 2 Day A, B3) -> best rep = fastest */
+DS.ellaOhm1222=function(){
+  const key='ds_ella_ohm_1222';
+  if(lsGet(key)==='1')return 0;
+  if(!hasS())return -1;
+  const a=DS.match('Ella Weiss');if(!a)return -1;
+  if(!S.sessions[a.id])S.sessions[a.id]=[];
+  if(!S.sessions[a.id].some(s=>/^OHM Constant Force 22 Dec 2026/.test(s.notes||'')))
+    S.sessions[a.id].push({date:'2026-12-22',
+      notes:'OHM Constant Force 22 Dec 2026 (Wk 2 Day A, 4 x 10 yd @ 40 lb): rep 1 118 lb @ 6.2 mph; rep 2 125 lb @ 6.3 mph; rep 3 132 lb @ 5.3 mph; rep 4 145 lb @ 6.0 mph. Best rep (fastest): 125 lb @ 6.3 mph. Dec 1 at 40 lb: 165 lb @ 6.4 mph.',
+      updates:{ohm_cf40:125,ohm_cf40_mph:6.3}});
+  if(!a.vald)a.vald={};
+  Object.assign(a.vald,{ohm_cf40:125,ohm_cf40_mph:6.3,ohm_cf_date:'2026-12-22'});
+  lsSet(key,'1');persist();return 1;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18302,6 +18317,7 @@ DS.install=function(){
     try{const r=DS.chaseWk2_1221();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase wk2 1221',e);}
     try{const r=DS.chaseOhm1221();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase ohm 1221',e);}
     try{const r=DS.tarynOhm1221();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn ohm 1221',e);}
+    try{const r=DS.ellaOhm1222();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella ohm 1222',e);}
     try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
     try{const r=DS.ryderTop1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder top 1218',e);}
     try{const r=DS.ryderOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm 1218',e);}
