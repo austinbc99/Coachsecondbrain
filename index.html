@@ -17365,6 +17365,7 @@ DS.DAYS['2026-12-22']=[
   {t:'9:30',who:['Ella Weiss'],note:'45 min.'},
   {t:'10:15',who:['Dani','Grace','Kailea Silva'],note:'60 min.'},
   {t:'11:15',who:['Wyatt','Charlotte'],note:'60 min.'},
+  {t:'11:30',who:['Arlo Griffith'],note:'Added at 11:35.'},
   {t:'1:30',who:['Gracie Wells'],note:'60 min.'},
   {t:'2:30',who:['Tymur Yanchenko'],note:'45 min.'},
   {t:'3:15',who:['Sloan Shalhoub'],note:'60 min. No program loaded.'},
@@ -17979,6 +17980,19 @@ DS.ellaOhm1222=function(){
   Object.assign(a.vald,{ohm_cf40:125,ohm_cf40_mph:6.3,ohm_cf_date:'2026-12-22'});
   lsSet(key,'1');persist();return 1;
 };
+/* Dec 22: Arlo came in at 11:35 -> on Today, on top of whatever is already picked */
+DS.today1222=function(){
+  const date='2026-12-22',key='ds_today_'+date+'_arlo';
+  if(DS.today()!==date||lsGet(key)==='1')return 0;
+  if(!hasS()||!window.TD||!TD.plan||!TD.setPlan)return -1;
+  const a=DS.match('Arlo Griffith');if(!a)return -1;
+  const cur=TD.plan(date)||{},pi=(cur.ids||[]).slice(),pg=(cur.gids||[]).slice();
+  if(!pi.length&&!pg.length&&lsGet('ds_plan_'+date)!=='1')return -1;   // the day's plan goes in first (autoPlan)
+  let n=0;
+  if(!pi.includes(a.id)){pi.push(a.id);TD.setPlan(pi,pg,date);persist();n=1;}
+  lsSet(key,'1');
+  return n;
+};
 DS.autoPlan=function(){
   const date=DS.today(), slots=DS.slots(date);
   if(!slots||!window.TD||!TD.plan||!TD.setPlan)return false;
@@ -18318,6 +18332,7 @@ DS.install=function(){
     try{const r=DS.chaseOhm1221();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] chase ohm 1221',e);}
     try{const r=DS.tarynOhm1221();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] taryn ohm 1221',e);}
     try{const r=DS.ellaOhm1222();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ella ohm 1222',e);}
+    try{const r=DS.today1222();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] today 1222',e);}
     try{const r=DS.ryder1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder 1218',e);}
     try{const r=DS.ryderTop1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder top 1218',e);}
     try{const r=DS.ryderOhm1218();if(r<0)again=true;else if(r>0)changed=true;}catch(e){console.warn('[DS] ryder ohm 1218',e);}
