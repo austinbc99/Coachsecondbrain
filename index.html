@@ -5602,6 +5602,7 @@ RX.SRC={
   watkins: {g:'C',t:'Watkins 2021, JSCR — practitioner plyo volumes (most ≤40 contacts/session)'},
   devill:  {g:'A',t:'de Villarreal 2009, JSCR — 2×/wk plyo ≈ 4×/wk'},
   haugen:  {g:'C',t:'Haugen 2019, Sports Med Open — sprint training: ≥95% intent, ≥48 h between max sessions, ~2% timing noise'},
+  duncan:  {g:'C',t:'Fred Duncan, Sprint Session Builder (Instagram, 23 Dec 2026) — set distance, intensity, resistance and recovery to match one sprint focus'},
   buchheit:{g:'C',t:'Buchheit 2023, Biol Sport — weekly ≥95% max-velocity exposure, MD-2 placement'},
   dossant: {g:'B',t:'Dos\'Santos 2018 Sports Med; 2021 Sports — COD angle–velocity trade-off, 45°→90°→180° progression'},
   cuthbert:{g:'A',t:'Cuthbert 2020, Sports Med — low-volume Nordics as effective as high volume (≥6 wk)'},
@@ -5788,6 +5789,11 @@ RX.promptBlock=function(ath,opts,wk,totalWeeks){
     +'. Progress low → high intensity and bilateral → single-leg. Every plyo exercise object gets a numeric "contacts" field = total foot contacts (sets x reps, both legs counted).');
   L.push('SPRINT: at least '+d.sprintMin+' exposure per week at >=95% intent (acceleration 10-30 m and/or flys with a build-up). Near-full recovery (~1 min per 10 m). End the set when times slow. Keep >=48 h between max-velocity sessions.'
     +(c.season==='In-Season'?' In-season: place it ~2 days before the next game (MD-2), never the day before.':''));
+  L.push('SPRINT SESSION BUILDER (Duncan, practitioner default): give each session ONE linear sprint focus and match distance, intensity, resistance and recovery to it.'
+    +' ACCELERATION: 10-40 m reps at 95-100%, session total up to ~250 m counting resisted reps (e.g. 4x20, 3x30, 2x40 m). That total is a ceiling for trained athletes, not a target; use less for novices.'
+    +' MAX VELOCITY: 50-80 m reps, ~240 m total, 6-10 min rest, only where there is outdoor space; at FitClub use the AssaultRunner instead (10 s build-up + 10 s at top speed).'
+    +' SPEED ENDURANCE: 80-150 m reps, 240-450 m total, 8-15 min rest, outdoor or remote only.'
+    +' Added resistance = more force, less velocity, so pair resisted sprints with unresisted ones. Work at 65-85% is technique/capacity and does NOT count as sprint exposure. Sprints on 30-90 s rest are conditioning: put them in the Conditioning block, never Speed. Where rest guidance differs, use the longer rest.');
   L.push('COD: '+d.cod);
   L.push('STRENGTH ('+c.level+'): primaries '+d.str.sets+' sets x '+d.str.reps+' reps @ '+d.str.int+', rest '+d.str.rest
     +'. Cap: '+d.primarySetCap+' total Primary Strength sets per session. Add load 5-10% only when all reps are clean at target RPE.'
