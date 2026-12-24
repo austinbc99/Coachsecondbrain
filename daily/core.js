@@ -1,5 +1,5 @@
 /* Day Sheet core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.2.0 */
+   No DOM in this file. daily-version: 2027.3.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -154,7 +154,9 @@ C.KINDS = {
   review: { week: D, wins: S, closed: B }, settings: { week: A, prompts: A, units: S, line: S },
   identity: { who: S, goal: S, target: N, by: D, proof: S, when: S, then: S, auto: B, archived: B, base: N, order: N },
   vote: { date: D, identityId: S, inc: N }, bump: { date: D, identityId: S, n: N },
-  plan: { date: D, block: S, then: S }, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
+  plan: { date: D, block: S, then: S },
+  money: { amount: N, every: S, anchor: D, since: D }, income: { date: D, amount: N, note: S, pay: B }, spend: { date: D, amount: N, cat: S, note: S, at: N },
+  bill: { title: S, date: D, amount: N, repeat: S }, paid: { date: D, paidOn: D, billId: S, title: S, amount: N }, pot: { title: S, target: N, by: D, order: N }, potlog: { date: D, potId: S, amount: N, at: N }, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
 };
 const okType = (t, v) => t === S ? typeof v === 'string' : t === N ? typeof v === 'number' && isFinite(v) : t === B ? typeof v === 'boolean' : t === A ? Array.isArray(v) : v === '' || C.isDate(v);
 C.known = k => Object.prototype.hasOwnProperty.call(C.KINDS, k);
@@ -171,7 +173,7 @@ C.clean = function (r) {
   if (r.kind === 'lift') o.sets = (o.sets || []).filter(x => x && typeof x === 'object').map(x => ({ reps: +x.reps || 0, weight: +x.weight || 0 }));
   if (o.moves) o.moves = o.moves.filter(m => m && C.isDate(m.from)).map(m => ({ from: m.from, to: C.isDate(m.to) ? m.to : '' }));
   ['types', 'week', 'prompts', 'skip'].forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].filter(x => typeof x === 'string'); });
-  if (r.kind === 'event' && !Object.prototype.hasOwnProperty.call(C.REPEATS, o.repeat || '')) o.repeat = '';
+  if ((r.kind === 'event' || r.kind === 'bill') && !Object.prototype.hasOwnProperty.call(C.REPEATS, o.repeat || '')) o.repeat = '';
   if (o.time && !C.isTime(o.time)) o.time = ''; if (o.end && !C.isTime(o.end)) o.end = '';
   return o;
 };
@@ -213,7 +215,44 @@ C.identityRecords = function (o, today, slots, q) {
   return { records: R, away };
 };
 
+/* ---------- where the sun is: close enough for a picture, worked out from the date and clock, no location needed ---------- */
+C.sun = function (d) {
+  const doy = C.diff(d.getFullYear() + '-01-01', C.ymd(d)), jan = new Date(d.getFullYear(), 0, 1).getTimezoneOffset(), jul = new Date(d.getFullYear(), 6, 1).getTimezoneOffset();
+  const noon = 12 + (jan !== jul && d.getTimezoneOffset() === Math.min(jan, jul) ? 1 : 0), half = 6 + 1.5 * Math.cos(2 * Math.PI * (doy - 172) / 365), rise = noon - half, set = noon + half, t = d.getHours() + d.getMinutes() / 60;
+  const up = t >= rise && t < set, x = up ? (t - rise) / (set - rise) : ((t - set + 24) % 24) / (24 - set + rise);
+  return { phase: t >= rise - .8 && t < rise + 1.6 ? 'dawn' : t >= set - 1.6 && t < set + .8 ? 'dusk' : up ? 'day' : 'night', up, x: Math.max(0, Math.min(1, x)) };
+};
+
+/* ---------- money: whole cents, so nothing is ever lost to rounding ---------- */
+C.cents = s => { s = String(s == null ? '' : s).replace(/[$,\s]/g, ''); if (!/^\d{1,8}(\.\d{0,2})?$|^\.\d{1,2}$/.test(s)) return NaN; return Math.round(+s * 100); };
+C.CATS = ['Food', 'Gas and car', 'Home', 'Health', 'Fun', 'Shopping', 'Work', 'Other'];
+/* "$14.50 lunch" or "spent 20 on gas" */
+C.spent = function (text) {
+  const s = ' ' + String(text || '').replace(/\s+/g, ' ').trim(), m = /\s(?:(?:i )?(?:spent|paid) \$?|\$)(\d[\d,]*(?:\.\d{1,2})?)(?![\d.]|\s?(?:min|mins|minutes|hours?|hrs?|reps?|lbs?|days?)\b)/i.exec(s); if (!m) return null;
+  const amount = C.cents(m[1]); if (!(amount > 0)) return null;
+  let note = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim().replace(/^(?:dollars |bucks )?(?:on|for|at) /i, '').trim(); if (note) note = note[0].toUpperCase() + note.slice(1);
+  const g = [['Food', /lunch|dinner|breakfast|coffee|grocer|food|snack|restaurant|pizza|matcha|takeout/i], ['Gas and car', /\bgas\b|fuel|parking|\bcar\b|\btoll|uber|lyft|train/i], ['Home', /rent|electric|internet|furniture|laundry|clean/i], ['Health', /doctor|dentist|pharmacy|medicine|supplement|copay/i], ['Fun', /movie|concert|game|bar\b|drinks|trip|music/i], ['Shopping', /cloth|shoe|sneaker|amazon|gift/i], ['Work', /equipment|certif|course|software|work/i]].find(x => x[1].test(note));
+  return { amount, note, cat: g ? g[0] : 'Other' };
+};
+/* the pay period a date falls in: from payday up to, not including, the next one */
+C.EVERY = { weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Once a month' };
+C.payPeriod = function (m, d) {
+  if (m.every === 'monthly') {
+    const on = k => { const f = C.addMonths(d, k); return f.slice(0, 8) + pad(Math.min(+m.anchor.slice(8), C.lastDay(+f.slice(0, 4), +f.slice(5, 7)))); };
+    return on(0) <= d ? { start: on(0), end: on(1) } : { start: on(-1), end: on(0) };
+  }
+  const n = m.every === 'weekly' ? 7 : 14, start = C.add(m.anchor, Math.floor(C.diff(m.anchor, d) / n) * n); return { start, end: C.add(start, n) };
+};
+C.paydays = function (m, after, to) { const out = []; let p = C.payPeriod(m, after); while (p.end <= to && out.length < 600) { out.push(p.end); p = C.payPeriod(m, p.end); } return out; };
+C.billsDue = function (bills, from, end) { const out = []; for (let d = from; d < end; d = C.add(d, 1)) bills.forEach(b => { if (C.occurs(b, d)) out.push({ bill: b, date: d }); }); return out; };
+
 /* ---------- sync safety ---------- */
+/* reads a pasted setup link, a full address, or just the server name */
+C.setup = function (t) {
+  t = String(t || '').trim(); const m = /#connect\/([^\/\s]+)(?:\/([^\/\s]+))?/.exec(t); let u = t, code = '';
+  if (m) { try { u = decodeURIComponent(m[1]); code = m[2] ? decodeURIComponent(m[2]) : ''; } catch (e) { u = ''; } }
+  if (u && !/^[a-z]+:/i.test(u)) u = 'https://' + u; return { url: C.address(u), code: code.trim().toLowerCase() };
+};
 C.CODE = /^daily-[a-z2-9]{24}$/;
 C.newCode = function () {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789', out = [];

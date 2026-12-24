@@ -1,7 +1,7 @@
-/* Day Sheet app. daily-version: 2027.2.0 */
+/* Day Sheet app. daily-version: 2027.3.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.2.0';
+const C = window.Core, VERSION = '2027.3.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -10,6 +10,7 @@ const esc = s => String(s).replace(/[&<>"'`]/g, c => '&#' + c.charCodeAt(0) + ';
 const val = v => v == null || v === false || v === true ? '' : v instanceof Raw ? v.s : Array.isArray(v) ? v.map(val).join('') : esc(v);
 const h = (s, ...v) => new Raw(s.reduce((o, x, i) => o + x + (i < v.length ? val(v[i]) : ''), ''));
 const ic = n => h`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const read = t => ({ ...C.parse(t, today), spent: C.spent(t) });
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
 /* ================= storage: IndexedDB, with localStorage standing in if it fails ================= */
@@ -63,7 +64,7 @@ async function load() {
   list.map(C.clean).filter(Boolean).forEach(index);
   let parked = []; try { parked = Object.values(JSON.parse(LS.get('parked') || '{}')); } catch (e) {}
   const back = parked.map(C.clean).filter(Boolean); back.forEach(r => index(C.pick(recs.get(r.id), r)));
-  ['sync', 'sb', 'sbCache', 'dirty', 'timer', 'persisted', 'lastBackup', 'idImport', 'closedDay'].forEach(k => { const v = LS.get('meta.' + k); if (v) try { m[k] = JSON.parse(v); } catch (e) {} });
+  ['sync', 'sb', 'sbCache', 'dirty', 'timer', 'persisted', 'lastBackup', 'idImport', 'closedDay', 'moneyHide', 'noInstall'].forEach(k => { const v = LS.get('meta.' + k); if (v) try { m[k] = JSON.parse(v); } catch (e) {} });
   Object.assign(meta, m);
   if (back.length && !DB.bad) { try { await DB.tx('records', 'readwrite', s => { back.forEach(r => s.put(recs.get(r.id))); }); LS.del('parked'); } catch (e) {} }
 }
@@ -72,7 +73,7 @@ let seq = 0;
 function write(list) {
   const out = list.map(r => { const o = recs.get(r.id); return { ...r, updatedAt: Math.max(Date.now(), o ? o.updatedAt + 1 : 0) }; });
   out.forEach(index); seq++; persist(out); if (channel) channel.postMessage({ recs: out });
-  if (!meta.dirty) setMeta('dirty', true); askPersist(); Sync.soon();
+  if (!meta.dirty) setMeta('dirty', true); askPersist(); Sync.soon(); chip();
   return out;
 }
 const put = r => write([r])[0];
@@ -143,14 +144,15 @@ function legacy() { try { const v = localStorage.getItem(LEGACY); return v ? C.i
 const T = {
   elapsed: t => Math.max(0, (t.acc || 0) + (t.run ? Date.now() - t.run : 0)),
   start(len, task, title) { const n = Date.now(); setMeta('timer', { start: n, acc: 0, run: n, len: len || 0, taskId: task ? task.id : '', title: task ? task.title : (title || 'Focus'), date: today }); paint(); },
+  rest(len) { const n = Date.now(); setMeta('timer', { start: n, acc: 0, run: n, len, taskId: '', title: 'Break', date: today, brk: true }); paint(); },
   pause() { const t = meta.timer; if (t && t.run) { setMeta('timer', { ...t, acc: T.elapsed(t), run: 0 }); paint(); } },
   resume() { const t = meta.timer; if (t && !t.run) { setMeta('timer', { ...t, run: Date.now() }); paint(); } },
   finish(minutes) {
-    const t = meta.timer; if (!t) return; let m = minutes == null ? Math.round((t.len ? Math.min(T.elapsed(t), t.len * 6e4) : T.elapsed(t)) / 6e4) : minutes;
+    const t = meta.timer; if (!t) return; if (t.brk) { setMeta('timer', null); paint(); return toast('Break over. Back to it.'); } let m = minutes == null ? Math.round((t.len ? Math.min(T.elapsed(t), t.len * 6e4) : T.elapsed(t)) / 6e4) : minutes;
     if (minutes == null && !t.len && m > 180) { T.pause(); return openSheet('longrun', { m }); }
     setMeta('timer', null); if (!(m >= 1)) { paint(); return toast('Under a minute, so nothing was logged.'); }
     put({ id: 'focus:' + t.start, kind: 'focus', date: C.isDate(t.date) ? t.date : today, minutes: Math.min(1440, m), taskId: t.taskId || '', title: t.title, at: t.start });
-    paint(); toast(hm(m) + ' logged to ' + t.title);
+    paint(); if (dlg.open || document.activeElement === cap) toast(hm(m) + ' logged to ' + t.title); else openSheet('after', { m, id: t.taskId || '', title: t.title, len: t.len || 25 });
   },
   tick() {
     const t = meta.timer, run = $('#run');
@@ -165,6 +167,50 @@ const T = {
 let audio = null;
 const armSound = () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} };
 function chime() { try { if (!audio || document.hidden) return; [0, .35].forEach(d => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.frequency.value = 523; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .55); }); } catch (e) {} }
+
+/* ================= what is happening now, and how much time is free before the next thing ================= */
+function nowNext() {
+  const now = C.mins(C.nowTime()), L = dayItems(today, typeOf(today).who).filter(x => x.time).map(x => ({ x, s: C.mins(x.time), e: x.end && x.end > x.time ? C.mins(x.end) : C.mins(x.time) + (x.who ? 60 : 45) }));
+  const cur = L.filter(i => i.s <= now && i.e > now).sort((p, q) => q.e - p.e)[0] || null, next = L.find(i => i.s > now) || null; return { cur, next, free: cur ? 0 : next ? next.s - now : Infinity, any: L.length };
+}
+const at = m => C.clock(String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+function brief() {
+  const n = nowNext(); if (n.cur) return n.cur.x.title + ' until ' + at(n.cur.e) + '.' + (n.next ? ' Then ' + n.next.x.title + (n.next.s > n.cur.e ? ' at ' + at(n.next.s) : '') + '.' : '');
+  if (n.next) return hm(n.free) + ' free before ' + n.next.x.title + ' at ' + at(n.next.s) + '.';
+  return n.any ? 'Nothing left on the schedule.' : 'Nothing on the schedule.';
+}
+/* the longest block that fits in the gap, leaving five minutes to get there */
+function fits() { const n = nowNext(), ty = typeOf(today), most = Math.min(ty.focus && ty.focus < 45 ? 25 : 45, n.free - 5); return n.cur ? 25 : [45, 25, 15].find(v => v <= most) || 10; }
+const hello = () => { const t = new Date().getHours(); return t < 4 || t >= 17 ? 'Good evening' : t < 12 ? 'Good morning' : 'Good afternoon'; };
+function horizon() {
+  const s = C.sun(new Date()), y = 58 - Math.sin(s.x * Math.PI) * 40;
+  return h`<svg class="horizon ${s.up ? '' : 'moon'}" aria-hidden="true"><circle class="glow" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="46"/><circle class="glow in" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="26"/><circle class="orb" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="13"/>
+  <svg viewBox="0 0 400 110" preserveAspectRatio="none" width="100%" height="100%"><path class="r1" d="M0 62 28 48 52 57 88 30 112 45 131 37 168 60 204 42 236 56 271 26 296 43 318 35 352 58 379 47 400 55V110H0z"/><path class="r2" d="M0 80 34 66 71 78 109 58 149 76 190 64 228 79 262 62 305 78 341 60 372 72 400 66V110H0z"/><path class="r3" d="M0 92 46 84 98 95 152 82 214 96 268 86 330 97 400 83V110H0z"/></svg></svg>`;
+}
+const setSky = () => { const p = C.sun(new Date()).phase; if (document.body.dataset.sky !== p) document.body.dataset.sky = p; };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1), installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
+/* ================= money: what is left until the next payday. Amounts are whole cents ================= */
+const pay = () => { const m = get('money:main'); return m && C.isDate(m.anchor) && C.EVERY[m.every] ? m : null; };
+const usd = (n, plain) => !plain && meta.moneyHide ? '••••' : (n < 0 ? '−' : '') + '$' + (Math.abs(n) / 100).toLocaleString('en-US', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const inputUsd = n => n ? (n / 100).toFixed(n % 100 ? 2 : 0) : '';
+const sum = (l, f) => l.reduce((n, x) => n + ((f ? f(x) : x.amount) || 0), 0);
+/* each payday writes one paycheck, with a fixed id and an old time stamp, so an amount he corrected always wins on every device */
+function paychecks() {
+  const m = pay(); if (!m) return; const L = []; let p = C.payPeriod(m, today);
+  for (let i = 0; i < 80 && p.start >= (m.since || p.start); i++) { const id = 'income:pay:' + p.start; if (!recs.has(id)) L.push({ id, kind: 'income', updatedAt: 1000, date: p.start, amount: m.amount || 0, note: 'Paycheck', pay: true }); p = C.payPeriod(m, C.add(p.start, -1)); }
+  if (L.length && mergeIn(L)) { setMeta('dirty', true); Sync.soon(); }
+}
+function moneyNow() {
+  const m = pay(); if (!m) return null; const p = C.payPeriod(m, today), inP = d => d >= p.start && d < p.end;
+  const income = all('income').filter(x => inP(x.date)), spend = all('spend').filter(x => inP(x.date)), saved = all('potlog').filter(x => inP(x.date)), paid = all('paid').filter(x => inP(x.paidOn));
+  const due = C.billsDue(all('bill'), C.add(p.start, -31), p.end).filter(x => !get('paid:' + x.date + ':' + x.bill.id));
+  const bills = sum(due, x => x.bill.amount) + sum(paid), left = sum(income) - bills - sum(spend) - sum(saved);
+  return { m, p, income, spend, saved, paid, due, bills, left, days: Math.max(1, C.diff(today, p.end)) };
+}
+const billSoon = () => C.billsDue(all('bill'), C.add(today, -31), C.add(today, 2)).filter(x => !get('paid:' + x.date + ':' + x.bill.id))[0] || null;
+const dueWord = d => d < today ? 'was due ' + inl(d) : 'is due ' + inl(d);
+const potSum = id => sum(all('potlog').filter(x => x.potId === id));
 
 /* ================= pages ================= */
 const route = () => { const p = (location.hash.slice(1) || 'today').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return ''; } }); return p; };
@@ -182,10 +228,12 @@ const itemRow = (x, date, cls) => h`<li class="item ${cls || ''} ${x.who ? 'is-w
 function nudge() {
   const left = leftovers(), dow = C.dow(today), h24 = new Date().getHours(), yd = C.add(today, -1);
   if (h24 < 4 && !closed(yd) && tasksOn(yd).length) return h`<button type="button" class="nudge" data-a="sheet" data-v="evening" data-date="${yd}"><span>Up late? ${fmt(yd, { weekday: 'long' })} is still open</span><b>Close it</b></button>`;
+  if (IOS && !installed() && !meta.noInstall) return h`<button type="button" class="nudge" data-a="sheet" data-v="install"><span>Put this on your Home Screen before you start</span><b>How</b></button>`;
   if (!meta.idImport && legacy()) return h`<button type="button" class="nudge" data-a="legacy"><span>Your Identity page can move in here</span><b>Look</b></button>`;
   if (left.length) return h`<button type="button" class="nudge" data-a="sheet" data-v="carry"><span>${plural(left.length, 'thing')} left over from ${left.every(t => t.date === C.add(today, -1)) ? 'yesterday' : 'earlier'}</span><b>Sort</b></button>`;
   const wk = dow === 0 ? C.monday(today) : dow === 1 ? C.add(today, -7) : '';
   if (wk) { const r = get('review:' + wk), used = all('task').some(t => (t.date && t.date >= wk && t.date <= C.add(wk, 6))) || all('focus').some(f => f.date >= wk && f.date <= C.add(wk, 6)); if (used && !(r && r.closed)) return h`<a class="nudge" href="#review/${wk}"><span>${dow ? 'Last week is still open' : 'Review the week, set the next one'}</span><b>Review</b></a>`; }
+  const bl = billSoon(); if (bl) return h`<a class="nudge calm" href="#money"><span>${bl.bill.title} ${dueWord(bl.date)}</span><b>Open</b></a>`;
   if (h24 >= 18 && recs.size && !closed(today)) return h`<button type="button" class="nudge" data-a="sheet" data-v="evening" data-date="${today}"><span>Close the day, plan tomorrow</span><b>Start</b></button>`;
   if (h24 >= 4 && h24 < 11 && oneOf(today) && !get('plan:' + today) && (idents().length || cfg().line)) return h`<button type="button" class="nudge calm" data-a="sheet" data-v="start"><span>What could get in the way today?</span><b>Plan for it</b></button>`;
   return '';
@@ -196,20 +244,20 @@ PAGES.today = () => {
   const few = innerHeight < 880 ? 2 : 3, items = dayItems(today, ty.who), now = C.mins(C.nowTime()), ends = x => !x.time ? 1440 : x.end && x.end > x.time ? C.mins(x.end) : C.mins(x.time) + 45;
   const ahead = items.filter(x => ends(x) > now), cut = ui.fullDay || wide.matches ? items : ahead.slice(0, few), also = ty.who ? alsoIn(today) : [];
   const nowAt = cut.findIndex(x => x.time && C.mins(x.time) > now);
-  const rit = ritualsOn(today), mins = minutesOn(today) + (meta.timer && meta.timer.date === today ? Math.floor(T.elapsed(meta.timer) / 6e4) : 0);
+  const rit = ritualsOn(today), mins = minutesOn(today) + (meta.timer && !meta.timer.brk && meta.timer.date === today ? Math.floor(T.elapsed(meta.timer) / 6e4) : 0);
   const word = ['', 'Top one', 'Top two', 'Top three', 'Top four', 'Top five'][ty.n], done = shown.filter(t => t.done).length;
   const ids = idents(), voteN = ids.filter(g => voted(g.id, today)).length, first = one ? '' : firstMove(today);
   const idTick = !ids.length ? '' : h`<li><button type="button" class="tick ${voteN === ids.length ? 'on' : ''}" ${ids.length === 1 ? h`role="checkbox" aria-checked="${voteN ? 'true' : 'false'}" data-a="vote" data-id="${ids[0].id}" data-date="${today}"` : h`data-a="sheet" data-v="votes"`}><i>${ic('check')}</i><span>${ids.length === 1 ? ids[0].proof : 'Identity, ' + voteN + ' of ' + ids.length}</span></button></li>`;
   const rituals = h`${rit.length || ids.length ? h`<section aria-labelledby="h-rit"><h2 id="h-rit" class="vh">Rituals</h2><ul class="ticks">${rit.map(r => { const on = !!get('tick:' + today + ':' + r.id); return h`<li><button type="button" role="checkbox" aria-checked="${on ? 'true' : 'false'}" class="tick ${on ? 'on' : ''}" data-a="tick" data-id="${r.id}"><i>${ic('check')}</i>${r.name}</button></li>`; })}${idTick}</ul></section>`
     : wide.matches || !recs.size ? h`<button type="button" class="link" data-a="sheet" data-v="ritual">Add a daily ritual</button>` : ''}`;
   return h`<div class="todaypage">
-  <header class="head"><div><h1>${fmt(today, { weekday: 'long' })}</h1><p class="soft">${fmt(today, { month: 'long', day: 'numeric' })}</p></div>
-    <button type="button" class="pill" data-a="sheet" data-v="type" data-date="${today}" aria-label="Day type: ${ty.name}. Change">${ty.name}${ic('down')}</button></header>
+  <div class="skyhead"><header class="head"><div><h1>${hello()}</h1><p>${fmt(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div></header>
+    <p class="brief">${brief()}</p><div class="skyrow"><a class="saved" href="#settings/sync" data-chip>${chipIn()}</a><button type="button" class="pill" data-a="sheet" data-v="type" data-date="${today}" aria-label="Day type: ${ty.name}. Change">${ty.name}${ic('down')}</button></div>${horizon()}</div>
   <div class="cols"><div class="col">
   <section class="tape ${one ? one.done ? 'is-done' : '' : 'is-empty'}" aria-label="One thing today">
     ${one ? h`<div class="tapetop"><button type="button" class="onet" data-a="sheet" data-v="task" data-id="${one.id}"><strong>${one.title}</strong>${goal ? h`<small>Toward ${goal.title}</small>` : ''}</button>${box(one)}</div>`
       : h`<button type="button" class="onet" data-a="sheet" data-v="start"><strong>${first || 'What is the one thing today?'}</strong><small>${first ? 'Your first move from last night. Tap to set it.' : 'Pick it or write it'}</small></button>`}
-    <div class="tapefoot">${meta.timer ? h`<a class="btn ink sm" href="#focus"><span data-live="time">${T.face(meta.timer)}</span></a>` : h`<button type="button" class="btn ink sm" data-a="focusone">${ic('play')}Start focus</button>`}<a href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
+    <div class="tapefoot">${meta.timer ? h`<a class="btn ink sm" href="#focus"><span data-live="time">${T.face(meta.timer)}</span></a>` : h`<button type="button" class="btn ink sm" data-a="focusone" data-v="${fits()}">${ic('play')}Start ${fits()} min</button>`}<a href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
   </section>
   ${nudge()}
   <section aria-labelledby="h-top"><div class="sh"><h2 id="h-top">${word}</h2>${shown.length ? h`<span class="soft">${done} of ${shown.length} done</span>` : ''}</div>
@@ -229,16 +277,16 @@ PAGES.today = () => {
 PAGES.inbox = r => {
   const tab = r[1] === 'tasks' ? 'inbox/tasks' : 'inbox', list = all('inbox').sort((a, b) => (b.at || 0) - (a.at || 0));
   const top = h`${head('Inbox', '')}${seg([['inbox', list.length ? 'To sort, ' + list.length : 'To sort'], ['inbox/tasks', 'Tasks']], tab, 'Inbox')}`;
-  if (tab === 'inbox') return h`${top}${list.length ? h`<ul class="inbox">${list.map((x, i) => { const p = C.parse(x.text, today), on = ui.inbox ? ui.inbox === x.id : !i; return h`<li class="${on ? 'open' : ''}"><button type="button" class="intext" data-a="inopen" data-id="${x.id}" aria-expanded="${on ? 'true' : 'false'}"><span>${x.text}</span>${hint(p) ? h`<small>${hint(p)}</small>` : ''}</button>${on ? fileButtons(x.id, p) : ''}</li>`; })}</ul>`
+  if (tab === 'inbox') return h`${top}${list.length ? h`<ul class="inbox">${list.map((x, i) => { const p = read(x.text), on = ui.inbox ? ui.inbox === x.id : !i; return h`<li class="${on ? 'open' : ''}"><button type="button" class="intext" data-a="inopen" data-id="${x.id}" aria-expanded="${on ? 'true' : 'false'}"><span>${x.text}</span>${hint(p) ? h`<small>${hint(p)}</small>` : ''}</button>${on ? fileButtons(x.id, p) : ''}</li>`; })}</ul>`
     : blank('Nothing to sort. Write anything in the box below: a task, an idea, a note about a client. Try "call the dentist tomorrow 5pm".')}`;
   const open = openTasks(), groups = [['Overdue', t => t.date && t.date < today], ['Today', t => t.date === today], ['Coming up', t => t.date > today], ['This or next week', t => !t.date && t.week], ['No date', t => !t.date && !t.week]];
   const done = all('task').filter(t => t.done && t.doneAt > Date.now() - 7 * 864e5).sort((a, b) => b.doneAt - a.doneAt).slice(0, 15);
   return h`${top}${open.length ? groups.map(([n, f]) => { const l = open.filter(f); return l.length ? h`<section><h2>${n}</h2><ul class="rows">${l.map(t => taskRow(t, { note: [t.date && t.date !== today ? dayName(t.date) : '', t.goalId && get(t.goalId) ? get(t.goalId).title : ''].filter(Boolean).join(', ') }))}</ul></section>` : ''; }) : blank('No open tasks.')}
   <button type="button" class="btn" data-a="sheet" data-v="task">${ic('plus')}Add a task</button>${done.length ? h`<section><h2>Done this week</h2><ul class="rows">${done.map(t => taskRow(t))}</ul></section>` : ''}`;
 };
-const hint = p => [p.date || p.time ? [p.date ? dayName(p.date) : 'Today', p.time ? C.clock(p.time) + (p.end ? ' to ' + C.clock(p.end) : '') : ''].filter(Boolean).join(', ') : '', p.tag ? 'About ' + p.tag : ''].filter(Boolean).join('. ');
-const suggest = p => p.time ? 'event' : p.tag ? 'cnote' : 'task';
-const fileButtons = (id, p) => { const s = suggest(p), L = [['task', 'Task'], ['event', 'Event'], ['goal', 'Goal'], ['jline', 'Journal'], ['cnote', 'Client note']]; return h`<div class="filebtns" role="group" aria-label="Turn this into">${L.map(([k, t]) => h`<button type="button" class="btn sm ${k === s ? 'go' : ''}" data-a="file" data-v="${k}" data-id="${id}">${t}</button>`)}<button type="button" class="btn sm quiet" data-a="indrop" data-id="${id}">Delete</button></div>`; };
+const hint = p => p.spent ? usd(p.spent.amount, true) + (p.spent.note ? ', ' + p.spent.note : '') : [p.date || p.time ? [p.date ? dayName(p.date) : 'Today', p.time ? C.clock(p.time) + (p.end ? ' to ' + C.clock(p.end) : '') : ''].filter(Boolean).join(', ') : '', p.tag ? 'About ' + p.tag : ''].filter(Boolean).join('. ');
+const suggest = p => p.spent ? 'spend' : p.time ? 'event' : p.tag ? 'cnote' : 'task';
+const fileButtons = (id, p) => { const s = suggest(p), L = [['task', 'Task'], ['event', 'Event'], ['goal', 'Goal'], ['jline', 'Journal'], ['cnote', 'Client note']]; if (p.spent) L.unshift(['spend', 'Spending']); return h`<div class="filebtns" role="group" aria-label="Turn this into">${L.map(([k, t]) => h`<button type="button" class="btn sm ${k === s ? 'go' : ''}" data-a="file" data-v="${k}" data-id="${id}">${t}</button>`)}<button type="button" class="btn sm quiet" data-a="indrop" data-id="${id}">Delete</button></div>`; };
 
 /* ----- plan ----- */
 const planTabs = cur => seg([['plan/week', 'Week'], ['plan/month', 'Month'], ['plan/year', 'Year'], ['goals', 'Goals']], cur, 'Plan');
@@ -293,14 +341,18 @@ PAGES.identity = () => {
 
 /* ----- focus ----- */
 const LENS = [[15, '15'], [25, '25'], [45, '45'], [60, '60'], [90, '90'], [0, 'Open']];
+function focusWeek() {
+  const mon = C.monday(today), v = [0, 1, 2, 3, 4, 5, 6].map(i => minutesOn(C.add(mon, i))), mx = Math.max(60, ...v), tot = v.reduce((x, y) => x + y, 0); if (!tot) return '';
+  return h`<section><div class="sh"><h2>This week</h2><span class="soft">${hm(tot)}</span></div><ul class="cols7">${v.map((m, i) => { const d = C.add(mon, i), k = Math.round(m / mx * 72); return h`<li class="${d === today ? 'td' : ''}" aria-label="${dayName(d, 1)}, ${hm(m)}"><svg viewBox="0 0 30 76" aria-hidden="true"><rect class="tr" x="3" width="24" y="2" height="74" rx="7"/>${m ? h`<rect class="fi" x="3" width="24" y="${76 - Math.max(8, k)}" height="${Math.max(8, k)}" rx="7"/>` : ''}</svg><span>${fmt(d, { weekday: 'short' })}</span></li>`; })}</ul></section>`;
+}
 PAGES.focus = () => {
   const t = meta.timer, ty = typeOf(today), log = all('focus').filter(f => f.date === today).sort((a, b) => b.at - a.at), mins = minutesOn(today);
   const opts = tasksOn(today).filter(x => !x.done && x.slot), sel = opts.find(x => x.id === ui.focusTask) || (ui.focusTask === '' ? null : opts.sort((a, b) => (b.slot === 'one') - (a.slot === 'one') || ord(a, b))[0]) || null, len = ui.len == null ? 25 : ui.len;
   return h`${head('Focus', ty.focus ? mins + ' of ' + ty.focus + ' min today' : mins + ' min today')}${ty.focus ? bar(mins / ty.focus * 100) : ''}
-  ${t ? h`<section class="timer"><p class="tt">${t.title}</p><div class="clock" data-live="time" role="timer">${T.face(t)}</div>${t.len ? h`<svg class="bar" aria-hidden="true"><rect class="tr" width="100%" height="100%" rx="3"/><rect id="tbar" class="fi" width="${Math.min(100, T.elapsed(t) / t.len / 600).toFixed(2)}%" height="100%" rx="3"/></svg>` : ''}<p class="soft">${t.run ? t.len ? 'Keeps counting if you lock the phone.' : 'Counting up. Stop when you are done.' : 'Paused.'}</p><div class="acts">${t.run ? h`<button type="button" class="btn big" data-a="tpause">Pause</button>` : h`<button type="button" class="btn big" data-a="tresume">Resume</button>`}<button type="button" class="btn big go" data-a="tfinish">Finish</button></div><button type="button" class="link" data-a="tcancel">Discard this one</button></section>`
+  ${t ? h`<section class="timer"><p class="tt">${t.title}</p><div class="clock" data-live="time" role="timer">${T.face(t)}</div>${t.len ? h`<svg class="bar" aria-hidden="true"><rect class="tr" width="100%" height="100%" rx="3"/><rect id="tbar" class="fi" width="${Math.min(100, T.elapsed(t) / t.len / 600).toFixed(2)}%" height="100%" rx="3"/></svg>` : ''}<p class="soft">${t.brk ? 'Get up, drink some water. Leave the feed alone.' : t.run ? t.len ? 'Keeps counting if you lock the phone. If something pops into your head, park it below.' : 'Counting up. Stop when you are done.' : 'Paused.'}</p><div class="acts">${t.run ? h`<button type="button" class="btn big" data-a="tpause">Pause</button>` : h`<button type="button" class="btn big" data-a="tresume">Resume</button>`}<button type="button" class="btn big go" data-a="tfinish">${t.brk ? 'End break' : 'Finish'}</button></div>${t.brk ? '' : h`<button type="button" class="link" data-a="tcancel">Discard this one</button>`}</section>`
     : h`<section class="timer"><fieldset><legend>Work on</legend><div class="picks">${opts.map(x => h`<button type="button" class="pick ${sel === x ? 'on' : ''}" aria-pressed="${sel === x ? 'true' : 'false'}" data-a="ftask" data-id="${x.id}">${x.title}</button>`)}<button type="button" class="pick ${sel ? '' : 'on'}" aria-pressed="${sel ? 'false' : 'true'}" data-a="ftask" data-id="">No task</button></div></fieldset>
     <fieldset><legend>Minutes</legend><div class="lens">${LENS.map(([v, n]) => h`<button type="button" class="${v === len ? 'on' : ''}" aria-pressed="${v === len ? 'true' : 'false'}" data-a="flen" data-v="${v}">${n}</button>`)}</div></fieldset><button type="button" class="btn big go" data-a="tstart" data-id="${sel ? sel.id : ''}" data-v="${len}">${ic('play')}Start</button></section>`}
-  <section><div class="sh"><h2>Today’s log</h2><button type="button" class="link" data-a="sheet" data-v="flog">Add time by hand</button></div>${log.length ? h`<ul class="log">${log.map(f => h`<li><button type="button" data-a="sheet" data-v="flog" data-id="${f.id}"><span>${f.title || 'Focus'}</span><b>${hm(f.minutes)}</b></button></li>`)}</ul>` : h`<p class="soft">Nothing logged yet today.</p>`}</section>`;
+  ${t ? '' : focusWeek()}<section><div class="sh"><h2>Today’s log</h2><button type="button" class="link" data-a="sheet" data-v="flog">Add time by hand</button></div>${log.length ? h`<ul class="log">${log.map(f => h`<li><button type="button" data-a="sheet" data-v="flog" data-id="${f.id}"><span>${f.title || 'Focus'}</span><b>${hm(f.minutes)}</b></button></li>`)}</ul>` : h`<p class="soft">Nothing logged yet today.</p>`}</section>`;
 };
 
 /* ----- training ----- */
@@ -409,6 +461,34 @@ PAGES.review = r => {
   ${rv.closed ? h`<p class="soft">This week is closed. <button type="button" class="link in" data-a="reopen" data-date="${mon}">Reopen</button></p>` : h`<button type="button" class="btn big go" data-a="closeweek" data-date="${mon}">Close the week</button>`}</div></div>`;
 };
 
+/* ----- money ----- */
+const moneyHead = cur => h`${head('Money', '', h`<button type="button" class="btn sm" data-a="mhide" aria-pressed="${meta.moneyHide ? 'true' : 'false'}">${meta.moneyHide ? 'Show amounts' : 'Hide amounts'}</button>`)}${seg([['money', 'This paycheck'], ['money/month', 'Month'], ['money/savings', 'Savings']], cur, 'Money')}`;
+const billRow = (o) => h`<li class="row ${o.on ? 'is-done' : ''}"><button type="button" class="chk ${o.on ? 'on' : ''}" role="checkbox" aria-checked="${o.on ? 'true' : 'false'}" aria-label="${o.title}, paid" data-a="billpaid" data-id="${o.id}" data-date="${o.date}">${ic('check')}</button><button type="button" class="rowt" data-a="sheet" data-v="bill" data-id="${o.id}"><span>${o.title}</span><small>${o.on ? 'Paid ' + inl(o.on) : o.date < today ? 'Was due ' + inl(o.date) : 'Due ' + inl(o.date)}</small></button><b class="amt">${usd(o.amount)}</b></li>`;
+const spendRow = x => h`<li><button type="button" data-a="sheet" data-v="spend" data-id="${x.id}"><span>${x.note || x.cat || 'Spending'}<small>${dayName(x.date)}${x.note && x.cat ? ', ' + x.cat : ''}</small></span><b>${usd(x.amount)}</b></button></li>`;
+const newest = (p, q) => p.date < q.date ? 1 : p.date > q.date ? -1 : (q.at || 0) - (p.at || 0);
+PAGES.money = r => {
+  const tab = r[1] === 'month' ? 'money/month' : r[1] === 'savings' ? 'money/savings' : 'money', w = moneyNow();
+  if (tab === 'money/savings') {
+    const P = all('pot').sort(ord), m = pay();
+    return h`${moneyHead(tab)}${P.length ? h`<ul class="pots">${P.map(x => { const s = potSum(x.id), rest = (x.target || 0) - s, n = m && x.by && rest > 0 ? C.paydays(m, today, x.by).length : 0; return h`<li class="card"><div class="sh"><h2>${x.title}</h2><button type="button" class="link" data-a="sheet" data-v="pot" data-id="${x.id}" aria-label="Edit ${x.title}">Edit</button></div><p class="big">${usd(s)}${x.target ? h` <small>of ${usd(x.target)}</small>` : ''}</p>${x.target ? bar(s / x.target * 100) : ''}<p class="soft">${x.target && rest <= 0 ? 'You got there.' : n ? h`${usd(Math.ceil(rest / n))} from each of the next ${plural(n, 'paycheck')} gets you there by ${shortDate(x.by)}.` : x.by && x.target ? 'By ' + shortDate(x.by) + '.' : ''}</p><button type="button" class="btn sm" data-a="sheet" data-v="potadd" data-id="${x.id}">Add or take out</button></li>`; })}</ul>` : blank('Name something you are saving for, like a cushion or a big purchase. Add a date and it works out what each paycheck needs to put in.')}<button type="button" class="btn ${P.length ? '' : 'go'}" data-a="sheet" data-v="pot">${ic('plus')}Add a savings goal</button>`;
+  }
+  if (tab === 'money/month') {
+    const f = C.isDate(r[2]) ? r[2].slice(0, 8) + '01' : today.slice(0, 8) + '01', inM = d => d.slice(0, 7) === f.slice(0, 7), sp = all('spend').filter(x => inM(x.date)).sort(newest), pd = all('paid').filter(x => inM(x.paidOn)), inc = all('income').filter(x => inM(x.date)).sort(newest), sv = sum(all('potlog').filter(x => inM(x.date)));
+    const cats = {}; sp.forEach(x => { cats[x.cat || 'Other'] = (cats[x.cat || 'Other'] || 0) + x.amount; }); if (pd.length) cats.Bills = (cats.Bills || 0) + sum(pd); const L = Object.entries(cats).sort((p, q) => q[1] - p[1]), mx = L.length ? L[0][1] : 1, out = sum(sp) + sum(pd);
+    return h`${moneyHead(tab)}${pager(fmt(f, { month: 'long', year: 'numeric' }), 'money/month/' + C.addMonths(f, -1), 'money/month/' + C.addMonths(f, 1), f.slice(0, 7) !== today.slice(0, 7) && 'money/month')}
+    <div class="cols"><div class="col"><ul class="facts"><li><b>${usd(sum(inc))}</b><span>came in</span></li><li><b>${usd(out)}</b><span>went out</span></li><li><b>${usd(sv)}</b><span>set aside</span></li></ul>
+    ${L.length ? h`<section><h2>Where it went</h2><ul class="cats">${L.map(([k, v]) => h`<li><p><span>${k}</span><b>${usd(v)}</b></p>${bar(v / mx * 100)}</li>`)}</ul></section>` : h`<p class="soft">Nothing logged for this month.</p>`}</div>
+    <div class="col">${sp.length ? h`<section><h2>Spending</h2><ul class="log">${sp.map(spendRow)}</ul></section>` : ''}${inc.length ? h`<section><h2>Money in</h2><ul class="log">${inc.map(x => h`<li><button type="button" data-a="sheet" data-v="income" data-id="${x.id}"><span>${x.note || 'Money in'}<small>${dayName(x.date)}</small></span><b>${usd(x.amount)}</b></button></li>`)}</ul></section>` : ''}</div></div>`;
+  }
+  if (!w) return h`${moneyHead(tab)}<section class="card lead"><h2>How much is left until payday?</h2><p class="soft">Put in your paycheck once. Add your bills, log what you spend, and this page keeps the answer current. No bank login, and leave account numbers out.</p>${payForm(null)}</section>`;
+  const open = w.due.sort((p, q) => p.date < q.date ? -1 : 1), row = (l, n, s) => h`<li><span>${l}</span><b>${s === '-' && n && !meta.moneyHide ? '−' : ''}${usd(n)}</b></li>`, recent = [...w.spend].sort(newest);
+  return h`${moneyHead(tab)}<div class="cols"><div class="col"><section class="tape left" aria-label="Left until payday"><p>Left until payday, ${fmt(w.p.end, { weekday: 'long', month: 'short', day: 'numeric' })}</p><strong>${usd(w.left)}</strong><small>${w.left > 0 ? h`About ${usd(Math.floor(w.left / w.days / 100) * 100)} a day for ${plural(w.days, 'day')}` : w.left < 0 ? 'More is going out than came in this period.' : 'All of it is spoken for.'}</small></section>
+  <div class="acts"><button type="button" class="btn go" data-a="sheet" data-v="spend">${ic('plus')}Add spending</button><button type="button" class="btn" data-a="sheet" data-v="income">Money in</button></div>
+  <section class="card"><h2>How that adds up</h2><ul class="math">${row('Money in', sum(w.income))}${row('Bills, paid and still due', w.bills, '-')}${row('Spent', sum(w.spend), '-')}${row('Set aside', sum(w.saved), '-')}</ul><button type="button" class="link" data-a="sheet" data-v="pay">Change my paycheck</button></section></div>
+  <div class="col"><section class="card"><div class="sh"><h2>Bills this period</h2><button type="button" class="link" data-a="sheet" data-v="bill">Add a bill</button></div>${open.length + w.paid.length ? h`<ul class="rows">${open.map(x => billRow({ id: x.bill.id, title: x.bill.title, amount: x.bill.amount, date: x.date }))}${w.paid.map(x => billRow({ id: x.billId, title: x.title, amount: x.amount, date: x.date, on: x.paidOn }))}</ul>` : h`<p class="soft">Nothing due before payday.</p>`}${all('bill').length ? h`<button type="button" class="link" data-a="sheet" data-v="bills">All bills, ${all('bill').length}</button>` : ''}</section>
+  <section class="card"><h2>Spent this period</h2>${recent.length ? h`<ul class="log">${recent.slice(0, 8).map(spendRow)}</ul>${recent.length > 8 ? h`<a class="link" href="#money/month">See all</a>` : ''}` : h`<p class="soft">Nothing yet. You can also type “$14 lunch” in the box on Today.</p>`}</section></div></div>`;
+};
+
 /* ----- settings ----- */
 PAGES.settings = r => {
   const c = cfg(), rit = all('ritual').sort(ord), y = meta.sync, sb = meta.sb, n = recs.size - [...recs.values()].filter(x => x.deleted).length;
@@ -420,12 +500,12 @@ PAGES.settings = r => {
   <section><h2>Journal questions</h2><div class="entry">${c.prompts.map((p, i) => h`<input type="text" data-ch="prompt" data-id="${i}" value="${p}" aria-label="Question ${i + 1}" maxlength="80">`)}</div></section>
   <section><h2>Weights</h2><div class="lens two">${['lb', 'kg'].map(u => h`<button type="button" class="${c.units === u ? 'on' : ''}" aria-pressed="${c.units === u ? 'true' : 'false'}" data-a="units" data-v="${u}">${u}</button>`)}</div></section></div>
   <div class="col">
+  <section id="sync" class="card"><h2>Cloud copy and sync</h2><p class="soft">Everything saves on this device the moment you type it, online or not. With this on, a copy also goes to your own sync address. It checks every minute while the app is open, and as soon as you open it or get signal back.</p>${Sync.msg ? h`<p class="msg" role="status">${Sync.msg}</p>` : ''}
+  ${y && y.on ? h`<p data-sync>${Sync.status()}</p><div class="acts"><button type="button" class="btn sm go" data-a="syncnow">Sync now</button><button type="button" class="btn sm" data-a="pair">Set up my other device</button><button type="button" class="btn sm" data-a="showcode">${ui.code ? 'Hide code' : 'Show my code'}</button><button type="button" class="btn sm quiet" data-a="syncoff">Turn off</button></div>${ui.code ? h`<p class="code" tabindex="0">${y.code}</p><div class="acts"><button type="button" class="btn sm" data-a="copycode">Copy code</button></div>` : ''}<p class="soft note">Save the setup link in your password manager. It is how you get everything back on a new phone, and anyone who has it can read what is here, Money included.</p>`
+    : h`<form class="fields" data-f="sync"><label>Setup link or sync address<input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here" value="${ui.con ? ui.con.url : y ? y.url : brainUrl()}"></label>${ui.con && ui.con.code ? h`<input type="hidden" name="code" value="${ui.con.code}"><p class="soft note">This joins the Day Sheet from your other device. What is on both is kept.</p>` : h`<label>Code from your other device<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave empty on your first device"></label>`}<button class="btn go">Turn on sync</button></form>`}</section>
   <section id="brain"><h2>Second Brain</h2><p class="soft">Reads the schedule, who is in, their program day and last notes. It only ever reads. Kept on this device: the next 7 days. Never copied to Day Sheet sync or backups.</p>
   ${SB.msg ? h`<p class="msg" role="status">${SB.msg}</p>` : ''}${sb ? h`<p>${sb.mode === 'local' ? 'Reading from Second Brain in this browser.' : 'Linked with its code.'} ${meta.sbCache ? 'Last read ' + ago(meta.sbCache.at) + '.' : 'Not read yet.'}</p><div class="acts"><button type="button" class="btn sm" data-a="sbrefresh">${SB.busy ? 'Reading' : 'Refresh now'}</button><button type="button" class="btn sm" data-a="sbforget">Forget Second Brain</button></div>` : ''}
   ${!sb || sb.needCode ? h`<form class="fields" data-f="brain"><label>Its web address<input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${sb ? sb.url : ''}"></label><label>Second Brain code<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">${sb ? 'Use this code' : 'Link'}</button></form>${!sb && SB.local() ? h`<button type="button" class="btn sm" data-a="sblocal">Read it from this browser instead</button>` : ''}` : ''}</section>
-  <section id="sync"><h2>Sync between your devices</h2><p class="soft">Off until you turn it on. Uses its own private code, separate from Second Brain. If a code holds anything that is not a Day Sheet, sync stops and nothing is written.</p>${Sync.msg ? h`<p class="msg" role="status">${Sync.msg}</p>` : ''}
-  ${y && y.on ? h`<p>${Sync.status()}</p><div class="acts"><button type="button" class="btn sm" data-a="syncnow">Sync now</button><button type="button" class="btn sm" data-a="showcode">${ui.code ? 'Hide code' : 'Show my code'}</button><button type="button" class="btn sm" data-a="syncoff">Turn off</button></div>${ui.code ? h`<p class="code" tabindex="0">${y.code}</p><div class="acts"><button type="button" class="btn sm" data-a="copycode">Copy code</button></div><p class="soft note">Enter this on your other device. Anyone with it can read your Day Sheet.</p>` : ''}`
-    : h`<form class="fields" data-f="sync"><label>Sync address<input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${y ? y.url : ''}"></label><label>Code from your other device<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave empty on your first device"></label><button class="btn">Turn on sync</button></form>`}</section>
   <section><h2>Backup</h2><p class="soft">${meta.lastBackup ? 'Last exported ' + inl(C.ymd(new Date(meta.lastBackup))) + '.' : 'Not exported yet.'} The file is not locked, so keep it somewhere private.</p><div class="acts"><button type="button" class="btn sm" data-a="export">Export backup</button><button type="button" class="btn sm" data-a="import">Import backup</button></div>${legacy() ? h`<p class="soft">${meta.idImport === 'done' ? 'Your Identity page was brought in. Its own copy is untouched.' : 'The older Identity page has entries on this device.'}</p><button type="button" class="btn sm" data-a="legacy">${meta.idImport === 'done' ? 'Check it again' : 'Bring them in'}</button>` : ''}</section>
   <section><h2>Storage</h2><ul class="plain soft"><li>${plural(n, 'item')} on this device</li><li>${DB.bad ? 'Using backup storage. Export a backup, then restart the app.' : 'Saved in this device’s database'}</li><li>${meta.persisted ? 'Protected from automatic clean-up' : 'The browser may clear it if space runs out. Export a backup now and then.'}</li><li>${navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready to open offline' : 'Not ready offline yet'}</li><li>Version ${VERSION}</li></ul></section></div></div>`;
 };
@@ -434,7 +514,7 @@ PAGES.settings = r => {
 let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
-SH.more = () => ['More', h`<nav class="moregrid" aria-label="More pages">${[['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['journal', 'Journal'], ['review', 'Review'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
+SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
 SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
 const planFields = d => { const p = planOf(d); return h`${field('What could get in the way', h`<input type="text" data-auto="plan" data-p="block" data-date="${d}" value="${p.block}" maxlength="300" placeholder="Optional" autocomplete="off">`)}${field('If so, I will', h`<input type="text" data-auto="plan" data-p="then" data-date="${d}" value="${p.then}" maxlength="300" placeholder="Optional" autocomplete="off">`)}`; };
@@ -472,6 +552,18 @@ SH.goal = a => {
 SH.slot = a => [a.title, h`<ul class="choose">${a.who.map(w => h`<li><a href="#clients/${encodeURIComponent(refOf(w))}" data-a="closesheet"><span>${w.name}</span></a></li>`)}</ul>`];
 SH.also = a => ['In ' + inl(a.date), h`<ul class="choose">${alsoIn(a.date).map(w => h`<li><a href="#clients/${encodeURIComponent(refOf(w))}" data-a="closesheet"><span>${w.name}</span></a></li>`)}</ul>`];
 SH.flog = a => { const f = a.id ? get(a.id) : { title: '', minutes: '', date: today }; if (!f) return null; return [a.id ? 'Focus time' : 'Add focus time', h`<form class="fields" data-f="flog" data-id="${a.id || ''}">${field('Worked on', h`<input name="title" maxlength="200" value="${f.title}" required autocomplete="off">`)}<div class="two">${field('Minutes', h`<input name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="${f.minutes}">`)}${field('Day', h`<input type="date" name="date" required max="${today}" value="${f.date}">`)}</div><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${f.id}">Delete</button>` : ''}</div></form>`]; };
+SH.after = a => { const t = a.id && get(a.id); return [hm(a.m) + ' of focus', h`<p>Logged to ${a.title}.</p><div class="stack">${t && !t.done ? h`<button type="button" class="btn go big" data-a="afterdone" data-id="${t.id}">It’s finished</button>` : ''}<button type="button" class="btn big" data-a="again" data-id="${a.id}" data-v="${a.len}">Go again, ${a.len} min</button><button type="button" class="btn big" data-a="rest" data-v="5">Take 5</button><button type="button" class="btn quiet" data-a="closesheet">That’s it for now</button></div>`]; };
+SH.install = () => ['Put it on your Home Screen', h`<ol class="steps"><li>Open this page in Safari.</li><li>Tap Share, then Add to Home Screen.</li><li>Open Day Sheet from its new icon, and use it from there.</li></ol><p class="soft">The Home Screen app keeps its own storage. Anything typed here in the browser stays here unless sync is on.</p><button type="button" class="btn" data-a="noinstall">Keep using the browser</button>`];
+/* money */
+const amount = (v, l, x) => field(l || 'Amount', h`<input name="amount" inputmode="decimal" required maxlength="12" autocomplete="off" placeholder="0.00" value="${inputUsd(v)}">`);
+const payForm = m => h`<form class="fields" data-f="pay">${amount(m && m.amount, 'What each paycheck puts in the bank')}<div class="two">${field('I get paid', h`<select name="every">${Object.entries(C.EVERY).map(([k, v]) => h`<option value="${k}" ${(m ? m.every : 'biweekly') === k ? h`selected` : ''}>${v}</option>`)}</select>`)}${field('My last payday', h`<input type="date" name="anchor" required max="${today}" value="${m ? C.payPeriod(m, today).start : ''}">`)}</div>${m ? '' : field('Already spent since then', h`<input name="already" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Optional">`)}<p class="err" data-err role="alert"></p><button class="btn go">Save</button></form>`;
+SH.pay = () => ['My paycheck', payForm(pay())];
+SH.spend = a => { const x = a.id ? get(a.id) : { date: today, cat: 'Food' }; if (!x) return null; const cs = [...new Set([...C.CATS, x.cat].filter(Boolean))]; return [a.id ? 'Spending' : 'Add spending', h`<form class="fields" data-f="spend" data-id="${a.id || ''}">${amount(x.amount)}<fieldset><legend>What kind</legend><div class="radios">${cs.map(c => h`<label><input type="radio" name="cat" value="${c}" ${c === x.cat ? h`checked` : ''}><span>${c}</span></label>`)}</div></fieldset><div class="two">${field('Note', h`<input name="note" maxlength="120" value="${x.note}" placeholder="Optional" autocomplete="off">`)}${field('Day', h`<input type="date" name="date" required max="${today}" value="${x.date}">`)}</div><p class="err" data-err role="alert"></p><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${x.id}">Delete</button>` : ''}</div></form>`]; };
+SH.income = a => { const x = a.id ? get(a.id) : { date: today }; if (!x) return null; return [x.pay ? 'Paycheck' : a.id ? 'Money in' : 'Add money in', h`${x.pay ? h`<p class="soft">Fix the amount if this one came in different.</p>` : ''}<form class="fields" data-f="income" data-id="${a.id || ''}">${amount(x.amount)}<div class="two">${field('From', h`<input name="note" maxlength="120" value="${x.note}" placeholder="Optional" autocomplete="off">`)}${field('Day', h`<input type="date" name="date" required max="${today}" value="${x.date}">`)}</div><p class="err" data-err role="alert"></p><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${x.id}">Delete</button>` : ''}</div></form>`]; };
+SH.bill = a => { const x = a.id ? get(a.id) : { repeat: 'monthly' }; if (!x) return null; return [a.id ? 'Bill' : 'Add a bill', h`<form class="fields" data-f="bill" data-id="${a.id || ''}">${field('Bill', h`<input name="title" required maxlength="80" value="${x.title}" placeholder="Rent" autocomplete="off">`)}${amount(x.amount)}<div class="two">${field(a.id ? 'First due' : 'Next due', h`<input type="date" name="date" required value="${x.date}">`)}${field('Repeats', h`<select name="repeat">${[['monthly', 'Every month'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['yearly', 'Every year'], ['', 'Just once']].map(([k, v]) => h`<option value="${k}" ${(x.repeat || '') === k ? h`selected` : ''}>${v}</option>`)}</select>`)}</div><p class="err" data-err role="alert"></p><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${x.id}">Delete</button>` : ''}</div></form>`]; };
+SH.bills = () => ['All bills', h`<ul class="log">${all('bill').sort((p, q) => p.title < q.title ? -1 : 1).map(x => h`<li><button type="button" data-a="sheet" data-v="bill" data-id="${x.id}"><span>${x.title}<small>${C.REPEATS[x.repeat || ''] === 'Never' ? 'Once, ' + shortDate(x.date) : C.REPEATS[x.repeat]}</small></span><b>${usd(x.amount)}</b></button></li>`)}</ul><button type="button" class="btn" data-a="sheet" data-v="bill">${ic('plus')}Add a bill</button>`];
+SH.pot = a => { const x = a.id ? get(a.id) : {}; if (!x) return null; return [a.id ? 'Savings goal' : 'New savings goal', h`<form class="fields" data-f="pot" data-id="${a.id || ''}">${field('Saving for', h`<input name="title" required maxlength="80" value="${x.title}" placeholder="Emergency cushion" autocomplete="off">`)}<div class="two">${amount(x.target, 'How much')}${field('By', h`<input type="date" name="by" value="${x.by}">`)}</div><p class="err" data-err role="alert"></p><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${x.id}">Delete</button>` : ''}</div></form>`]; };
+SH.potadd = a => { const x = get(a.id); if (!x) return null; const L = all('potlog').filter(p => p.potId === x.id).sort(newest).slice(0, 12); return [x.title, h`<form class="fields" data-f="potadd" data-id="${x.id}">${amount(0)}<p class="err" data-err role="alert"></p><div class="acts"><button class="btn go" name="way" value="1">Put in</button><button class="btn" name="way" value="-1">Take out</button></div></form>${L.length ? h`<h3>Earlier</h3><ul class="log">${L.map(p => h`<li><button type="button" data-a="del" data-id="${p.id}" aria-label="Remove ${usd(p.amount)} from ${dayName(p.date)}"><span>${dayName(p.date)}<small>Tap to remove</small></span><b>${usd(p.amount)}</b></button></li>`)}</ul>` : ''}`]; };
 SH.longrun = a => ['That ran a long time', h`<p>The timer was open for ${hm(a.m)}. How much of it was focus?</p><form class="fields" data-f="longrun">${field('Minutes', h`<input name="minutes" type="number" inputmode="numeric" min="1" max="1440" value="60" required>`)}<div class="acts"><button class="btn go">Log it</button><button type="button" class="btn quiet" data-a="tcancel">Discard</button></div></form>`];
 SH.dt = a => { const d = typeInfo(a.id); return [d.name + ' day', h`<form class="fields" data-f="dt" data-id="${a.id}">${field('Priorities shown', h`<select name="n">${[1, 2, 3, 4, 5].map(n => h`<option ${n === d.n ? h`selected` : ''}>${n}</option>`)}</select>`)}${field('Focus target in minutes, 0 for none', h`<input name="focus" type="number" inputmode="numeric" min="0" max="600" value="${d.focus}" required>`)}<label class="sw"><input type="checkbox" name="who" ${d.who ? h`checked` : ''}><span>Show clients in the schedule</span></label><button class="btn go">Save</button></form>`]; };
 SH.ritual = a => { const r = a.id ? get(a.id) : { name: '', types: TYPES }; if (!r) return null; const ts = r.types && r.types.length ? r.types : TYPES; return [a.id ? 'Ritual' : 'New ritual', h`<form class="fields" data-f="ritual" data-id="${a.id || ''}">${field('Name', h`<input name="name" required maxlength="24" value="${r.name}" placeholder="Read 10 pages" autocomplete="off">`)}<fieldset><legend>Show on</legend>${TYPES.map(t => h`<label class="sw"><input type="checkbox" name="types" value="${t}" ${ts.includes(t) ? h`checked` : ''}><span>${TYPE[t].name} days</span></label>`)}</fieldset><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${r.id}">Delete</button>` : ''}</div></form>`]; };
@@ -493,7 +585,7 @@ function openSheet(name, args) {
   const r = SH[name](args || {}); if (!r) return; const was = dlg.open; if (!was) backTo = document.activeElement; sheet = { name, args: args || {} };
   dlg.innerHTML = val(h`<div class="sheetin"><header><h2 id="sheetTitle" tabindex="-1">${r[0]}</h2><button type="button" class="ib" data-a="closesheet" aria-label="Close">${ic('close')}</button></header>${r[1]}</div>`);
   if (!was) dlg.showModal(); dlg.scrollTop = 0;
-  const f = dlg.querySelector('form.inline input'), empty = ['pick', 'who'].includes(name) || (name === 'start' && !oneOf(today) && !firstMove(today)) || (name === 'ex' && !ui.ex.name) || (!(args && args.id) && ['task', 'goal', 'ritual', 'flog', 'ident', 'reset'].includes(name)) || (name === 'event' && !(args && (args.id || args.title)));
+  const f = dlg.querySelector('form.inline input'), empty = name === 'potadd' || ['pick', 'who'].includes(name) || (name === 'start' && !oneOf(today) && !firstMove(today)) || (name === 'ex' && !ui.ex.name) || (!(args && args.id) && ['task', 'goal', 'ritual', 'flog', 'ident', 'reset', 'spend', 'income', 'bill', 'pot'].includes(name)) || (name === 'event' && !(args && (args.id || args.title)));
   (empty && (f || dlg.querySelector('input,textarea')) || $('#sheetTitle')).focus({ preventScroll: true });
 }
 function reSheet() { if (!sheet || !dlg.open) return; const s = sheet, y = dlg.scrollTop; const r = SH[s.name](s.args); if (!r) return closeSheet(); const k = keyOf(document.activeElement); openSheet(s.name, s.args); dlg.scrollTop = y; refocus(dlg, k); }
@@ -510,10 +602,10 @@ function paint() {
   const p = page(), key = location.hash, same = key === lastPage, k = same && view.contains(document.activeElement) ? keyOf(document.activeElement) : '';
   /* anything typed into a form but not saved yet survives a repaint */
   const fields = () => [...view.querySelectorAll('form [name]')].map(e => [e.form.dataset.f + '|' + e.name, e]), kept = same ? fields().filter(([, e]) => e.value !== e.defaultValue).map(([n, e]) => [n, e.value]) : [];
-  document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
+  setSky(); document.body.classList.toggle('focusing', p === 'focus' && !!meta.timer && !meta.timer.brk); cap.placeholder = p === 'focus' ? 'Park a thought' : 'Write it down'; document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
   if (kept.length) { const now = new Map(fields()); kept.forEach(([n, v]) => { if (now.has(n)) now.get(n).value = v; }); }
   document.querySelectorAll('#nav [data-nav]').forEach(a => { const on = a.dataset.nav === (p === 'goals' && !wide.matches ? 'plan' : p); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['inbox', 'focus', 'identity', 'journal', 'review', 'settings'].includes(p));
+  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['inbox', 'focus', 'money', 'identity', 'journal', 'review', 'settings'].includes(p));
   document.querySelectorAll('.badge').forEach(b => b.remove()); if (n) [m, $('#nav [data-nav=inbox]')].forEach(x => { const b = document.createElement('i'); b.className = 'badge'; b.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n + ' to sort'); x.append(b); });
   $('#run').innerHTML = meta.timer ? val(h`<a href="#focus"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
   document.title = p === 'today' ? 'Day Sheet' : p[0].toUpperCase() + p.slice(1) + ' | Day Sheet';
@@ -528,7 +620,9 @@ dlg.addEventListener('close', () => { if (stale) paint(); });
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
 let toastT = 0, toastFn = null;
 function toast(msg, act, fn) { const t = $('#toast'); toastFn = fn || null; t.innerHTML = val(h`<span>${msg}</span>${act ? h`<button type="button" class="link" data-a="toastact">${act}</button>` : ''}`); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500); }
-window.addEventListener('hashchange', () => { flush(); closeSheet(); $('#filed').hidden = true; if (route()[0] !== 'settings') { ui.code = false; Sync.msg = ''; } const old = lastPage; paint(); const month = /^#plan\/month/.test(location.hash) && /^#plan\/month/.test(old); if (!month) { scrollTo(0, 0); view.focus({ preventScroll: true }); } else refocus2(); if (route()[1] && page() === 'settings') { const e = document.getElementById(route()[1]); if (e) e.scrollIntoView(); } });
+function connect() { if (!/^#connect\//.test(location.hash)) return false; const c = C.setup(location.hash); if (c.url && !(meta.sync && meta.sync.on)) ui.con = c; else Sync.msg = c.url ? 'Sync is already on here. Turn it off first to use a different setup link.' : 'That setup link is not complete. Copy it again.'; history.replaceState(null, '', '#settings/sync'); return true; }
+const toPart = () => { if (route()[1] && page() === 'settings') { const e = document.getElementById(route()[1]); if (e) e.scrollIntoView(); } };
+window.addEventListener('hashchange', () => { connect(); flush(); closeSheet(); $('#filed').hidden = true; if (route()[0] !== 'settings') { ui.code = false; ui.con = null; Sync.msg = ''; } const old = lastPage; paint(); const month = /^#plan\/month/.test(location.hash) && /^#plan\/month/.test(old); if (!month) { scrollTo(0, 0); view.focus({ preventScroll: true }); } else refocus2(); toPart(); });
 const refocus2 = () => { const e = view.querySelector('.month a.on'); if (e) e.focus({ preventScroll: true }); };
 wide.addEventListener('change', later);
 
@@ -576,7 +670,7 @@ const A = {
   inopen(e) { ui.inbox = e.dataset.id; paint(); }, indrop(e) { $('#filed').hidden = true; undoable('Deleted', [e.dataset.id], () => drop(e.dataset.id)); },
   file(e) { fileAs(e.dataset.id, e.dataset.v); },
   whopick(e) { const w = SB.names().find(x => x.id === e.dataset.v); if (w) saveClientNote(e.dataset.id, w); },
-  focusone() { armSound(); const o = oneOf(today); T.start(25, o && !o.done ? o : topsOf(today).find(t => !t.done) || null); location.hash = 'focus'; },
+  focusone(e) { armSound(); const o = oneOf(today); T.start(+e.dataset.v || 25, o && !o.done ? o : topsOf(today).find(t => !t.done) || null); location.hash = 'focus'; },
   ftask(e) { ui.focusTask = e.dataset.id; paint(); }, flen(e) { ui.len = +e.dataset.v; paint(); },
   tstart(e) { armSound(); T.start(+e.dataset.v, get(e.dataset.id)); }, tpause() { T.pause(); }, tresume() { armSound(); T.resume(); }, tfinish() { T.finish(); }, tcancel() { const t = meta.timer; closeSheet(); setMeta('timer', null); paint(); toast('Discarded', 'Undo', () => { setMeta('timer', t); paint(); }); },
   exopen(e) { const l = e.dataset.id && get(e.dataset.id); startEx(l, e.dataset.v); },
@@ -589,6 +683,11 @@ const A = {
   closeweek(e) { flush(); const m = e.dataset.date; put({ kind: 'review', wins: '', ...get('review:' + m), id: 'review:' + m, week: m, closed: true }); paint(); toast('Week closed.'); }, reopen(e) { edit('review:' + e.dataset.date, { closed: false }); paint(); },
   units(e) { setCfg({ units: e.dataset.v }); paint(); },
   sbrefresh() { SB.refresh(true); }, sbforget() { SB.forget(); }, sblocal() { SB.link({ mode: 'local' }); },
+  afterdone(e) { closeSheet(); if (get(e.dataset.id)) edit(e.dataset.id, { done: true, doneAt: Date.now() }); paint(); toast('Done. Nice work.', 'See today', () => { location.hash = 'today'; }); },
+  again(e) { closeSheet(); armSound(); T.start(+e.dataset.v, get(e.dataset.id)); location.hash = 'focus'; }, rest(e) { closeSheet(); armSound(); T.rest(+e.dataset.v); location.hash = 'focus'; },
+  noinstall() { setMeta('noInstall', true); closeSheet(); paint(); }, mhide() { setMeta('moneyHide', !meta.moneyHide); paint(); },
+  billpaid(e) { const id = 'paid:' + e.dataset.date + ':' + e.dataset.id, b = get(e.dataset.id); if (get(id)) drop(id); else if (b) put({ id, kind: 'paid', date: e.dataset.date, paidOn: today, billId: b.id, title: b.title, amount: b.amount }); paint(); },
+  async pair() { const y = meta.sync, link = location.origin + location.pathname + '#connect/' + encodeURIComponent(y.url.replace(/^https:\/\//, '')) + '/' + y.code; if (matchMedia('(pointer:coarse)').matches && navigator.share) { try { await navigator.share({ title: 'Day Sheet setup link', text: link }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(link); toast('Setup link copied. Paste it under Sync on your other device.'); } catch (e) { ui.code = true; paint(); toast('Copy the code below instead.'); } },
   syncnow() { Sync.run(true); }, syncoff() { Sync.stop(''); paint(); toast('Sync is off. Everything stays on this device.'); }, showcode() { ui.code = !ui.code; paint(); },
   async copycode() { try { await navigator.clipboard.writeText(meta.sync.code); toast('Code copied'); } catch (e) { toast('Press and hold the code to copy it.'); } },
   export() { const live = [...recs.values()].filter(r => !r.deleted); saveFile('day-sheet-' + today + '.json', 'application/json', JSON.stringify({ app: 'daily', type: 'backup', v: 1, exported: new Date().toISOString(), records: live }, null, 1)).then(ok => { if (ok) { setMeta('lastBackup', Date.now()); later(); } }); },
@@ -624,17 +723,19 @@ function bringIn(o) {
 
 /* turn an inbox line into something */
 function fileAs(id, as) {
-  const x = get(id); if (!x) return; const p = C.parse(x.text, today), title = (p.title || x.text) + (p.title && p.tag && p.tag.toLowerCase() !== 'client' ? ' (' + p.tag[0].toUpperCase() + p.tag.slice(1) + ')' : ''); $('#filed').hidden = true;
+  const x = get(id); if (!x) return; const p = read(x.text), title = (p.title || x.text) + (p.title && p.tag && p.tag.toLowerCase() !== 'client' ? ' (' + p.tag[0].toUpperCase() + p.tag.slice(1) + ')' : ''); $('#filed').hidden = true;
   if (as === 'cnote') { const w = p.tag && p.tag.toLowerCase() !== 'client' ? SB.find(p.tag) : null; if (!w) return openSheet('who', { id, tag: p.tag && p.tag.toLowerCase() !== 'client' ? p.tag[0].toUpperCase() + p.tag.slice(1) : '' }); return saveClientNote(id, w); }
   const made = as + ':' + uid(); let msg = '', o = null;
   if (as === 'task') { o = { title, date: p.date, slot: '', done: false, order: nextOrder() }; msg = 'Task' + (p.date ? ' for ' + inl(p.date) : ' added, no date'); }
   if (as === 'event') { o = { title, date: p.date || today, time: p.time, end: p.end, repeat: '' }; msg = 'Event ' + inl(o.date) + (p.time ? ' at ' + C.clock(p.time) : ', all day'); }
   if (as === 'goal') { o = { title: x.text.trim(), quarter: C.quarter(today), next: '', done: false, order: Date.now() }; msg = 'Goal for ' + Q(o.quarter); }
   if (as === 'jline') { o = { text: x.text.trim(), date: today, at: Date.now() }; msg = 'Added to today’s journal'; }
+  if (as === 'spend') { if (!p.spent) return; o = { ...p.spent, date: today, at: Date.now() }; msg = usd(o.amount, true) + ' under ' + o.cat; }
   undoable(msg, [id, made], () => { put({ id: made, kind: as, ...o }); drop(id); });
 }
-function saveClientNote(id, w) { const x = get(id); if (!x) return closeSheet(); const p = C.parse(x.text, today), made = 'cnote:' + uid(), text = p.tag ? x.text.replace(/(^|\s)#[\p{L}][\p{L}\p{N}_'’-]*/u, ' ').replace(/\s+/g, ' ').trim() || x.text : x.text; closeSheet(); undoable('Note saved for ' + w.name, [id, made], () => { put({ id: made, kind: 'cnote', athId: w.id || '', name: w.name, text, date: today, at: Date.now() }); drop(id); }); }
+function saveClientNote(id, w) { const x = get(id); if (!x) return closeSheet(); const p = read(x.text), made = 'cnote:' + uid(), text = p.tag ? x.text.replace(/(^|\s)#[\p{L}][\p{L}\p{N}_'’-]*/u, ' ').replace(/\s+/g, ' ').trim() || x.text : x.text; closeSheet(); undoable('Note saved for ' + w.name, [id, made], () => { put({ id: made, kind: 'cnote', athId: w.id || '', name: w.name, text, date: today, at: Date.now() }); drop(id); }); }
 
+const amt = (d, f) => { const v = C.cents(d.get('amount')); if (v > 0) return v; f.querySelector('[data-err]').textContent = 'Write the amount like 14 or 14.50.'; return 0; };
 const F = {
   start(d) {
     const title = (d.get('title') || '').trim(); flush();
@@ -678,12 +779,24 @@ const F = {
     else { const t = secs(x.secs), d = +String(x.dist).replace(',', '.') || 0; if (isNaN(t)) return err('Write time like 7:30, or 1.72 for seconds.'); if (!t && !(d > 0)) return err('Add a distance, a time, or both.'); o.dist = Math.max(0, d); o.secs = t; o.unit = x.unit; }
     if (x.id) edit(x.id, o); else add('lift', o); closeSheet(); paint();
   },
+  pay(d, f) {
+    const v = C.cents(d.get('amount')), al = String(d.get('already') || '').trim() ? C.cents(d.get('already')) : 0, anchor = d.get('anchor'), bad = m => { f.querySelector('[data-err]').textContent = m; }; if (!(v > 0)) return bad('Write the amount like 1850 or 1850.25.'); if (isNaN(al)) return bad('Write what you spent like 240 or 240.50.'); if (!C.isDate(anchor) || anchor > today) return bad('Pick your last payday, today or earlier.');
+    const m = { every: d.get('every'), anchor }, p = C.payPeriod(m, today), id = 'income:pay:' + p.start; if (!C.EVERY[m.every]) return;
+    all('income').filter(x => x.pay && x.date >= p.start && x.id !== id).forEach(x => drop(x.id));
+    put({ id: 'money:main', kind: 'money', amount: v, ...m, since: p.start }); put({ id, kind: 'income', date: p.start, amount: v, note: 'Paycheck', pay: true });
+    if (al > 0) add('spend', { date: p.start, amount: al, cat: 'Other', note: 'Before I started logging', at: Date.now() }); closeSheet(); paint();
+  },
+  spend(d, f) { const o = amt(d, f); if (!o || !C.isDate(d.get('date'))) return; const x = { amount: o, cat: d.get('cat') || 'Other', note: d.get('note').trim(), date: d.get('date') }; if (f.dataset.id) edit(f.dataset.id, x); else add('spend', { ...x, at: Date.now() }); closeSheet(); paint(); },
+  income(d, f) { const o = amt(d, f); if (!o || !C.isDate(d.get('date'))) return; const x = { amount: o, note: d.get('note').trim(), date: d.get('date') }; if (f.dataset.id) edit(f.dataset.id, x); else add('income', { ...x, pay: false, at: Date.now() }); closeSheet(); paint(); },
+  bill(d, f) { const o = amt(d, f); if (!o || !C.isDate(d.get('date'))) return; const x = { title: d.get('title').trim(), amount: o, date: d.get('date'), repeat: d.get('repeat') }; if (!x.title) return; if (f.dataset.id) edit(f.dataset.id, x); else add('bill', x); closeSheet(); paint(); },
+  pot(d, f) { const o = amt(d, f); if (!o) return; const x = { title: d.get('title').trim(), target: o, by: d.get('by') || '' }; if (!x.title) return; if (f.dataset.id) edit(f.dataset.id, x); else add('pot', { ...x, order: Date.now() }); closeSheet(); paint(); },
+  potadd(d, f, way) { const o = amt(d, f); if (!o) return; const n = way === '-1' ? -o : o; if (n < 0 && potSum(f.dataset.id) + n < 0) { f.querySelector('[data-err]').textContent = 'There is only ' + usd(potSum(f.dataset.id), true) + ' in there.'; return; } add('potlog', { potId: f.dataset.id, amount: n, date: today, at: Date.now() }); closeSheet(); paint(); },
   brain(d) { const url = C.address(d.get('url')), code = d.get('code').trim(); if (!url) { SB.msg = 'The address needs to start with https://'; return paint(); } if (!code) { SB.msg = 'Enter the Second Brain code.'; return paint(); } SB.link({ mode: 'code', url, code }); },
   sync(d) { Sync.start(d.get('url'), d.get('code')); }
 };
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const f = A[b.dataset.a]; if (f) f(b, e); });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'cap') return capture(); const d = new FormData(f); if (F[f.dataset.f]) F[f.dataset.f](d, f); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'cap') return capture(); const d = new FormData(f); if (F[f.dataset.f]) F[f.dataset.f](d, f, e.submitter && e.submitter.value); });
 document.addEventListener('keydown', e => {
   const g = e.target.closest && e.target.closest('[data-grip]');
   if (g && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); reorder(g.dataset.grip, e.key === 'ArrowUp' ? -1 : 1); paint(); }
@@ -724,13 +837,14 @@ document.addEventListener('focusout', e => { if (e.target.dataset && e.target.da
 
 /* ================= capture ================= */
 const cap = $('#capText');
-function capHint() { const p = C.parse(cap.value, today), t = cap.value.trim() && !cap.value.includes('\n') ? hint(p) : '', e = $('#capHint'); e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
+function capHint() { const p = read(cap.value), t = cap.value.trim() && !cap.value.includes('\n') ? hint(p) : '', e = $('#capHint'); e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
 function capture() {
   const lines = cap.value.split('\n').map(s => s.trim()).filter(Boolean); if (!lines.length) { cap.focus(); return; }
   const now = Date.now(), l = write(lines.map((text, i) => ({ id: 'inbox:' + uid(), kind: 'inbox', text: text.slice(0, 2000), at: now + lines.length - i })));
   cap.value = ''; LS.del('draft'); grow(cap); capHint(); cap.blur(); document.body.classList.remove('capping'); ui.inbox = 0;
   const f = $('#filed');
-  if (l.length === 1 && page() !== 'inbox') { const p = C.parse(l[0].text, today); f.innerHTML = val(h`<div class="filedtop"><span>In your Inbox. Turn it into</span><button type="button" class="ib" data-a="filedx" aria-label="Leave it in the Inbox">${ic('close')}</button></div>${fileButtons(l[0].id, p)}`); f.hidden = false; clearTimeout(capture.t); capture.t = setTimeout(() => { if (!f.contains(document.activeElement)) f.hidden = true; }, 12000); }
+  if (page() === 'focus') toast('Parked in your Inbox. Back to it.');
+  else if (l.length === 1 && page() !== 'inbox') { const p = read(l[0].text); f.innerHTML = val(h`<div class="filedtop"><span>In your Inbox. Turn it into</span><button type="button" class="ib" data-a="filedx" aria-label="Leave it in the Inbox">${ic('close')}</button></div>${fileButtons(l[0].id, p)}`); f.hidden = false; clearTimeout(capture.t); capture.t = setTimeout(() => { if (!f.contains(document.activeElement)) f.hidden = true; }, 12000); }
   else if (l.length > 1) toast(l.length + ' lines saved to your Inbox');
   paint();
 }
@@ -762,30 +876,43 @@ function mergeIn(list) { const ch = []; list.forEach(r => { const o = recs.get(r
 
 /* ================= sync: its own code, merge by record, never writes over anything that is not a Day Sheet ================= */
 const localBrainCode = () => { try { return (localStorage.getItem('fctsb_fct_sync_code') || '').trim(); } catch (e) { return ''; } };
+const brainUrl = () => { try { return C.address(localStorage.getItem('fctsb_fct_sync_url') || ''); } catch (e) { return ''; } };
 const sameCode = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 async function fetchState(url, code) {     // GET only
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000);
   try { const r = await fetch(url + '/state?code=' + encodeURIComponent(code), { method: 'GET', cache: 'no-store', credentials: 'omit', signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
 }
+/* a big year is squeezed before it is sent, so it keeps fitting in one record on the server */
+const PACK = 9e5, bytesOf = async s => new Uint8Array(await new Response(s).arrayBuffer());
+async function pack(records) {
+  const o = { app: 'daily', v: 1, records }, s = JSON.stringify(o); if (s.length < PACK || !window.CompressionStream) return s;
+  const b = await bytesOf(new Blob([JSON.stringify(records)]).stream().pipeThrough(new CompressionStream('gzip'))); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return JSON.stringify({ app: 'daily', v: 2, z: btoa(t) });
+}
+async function unpack(d) {
+  const st = d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d.state : d; if (!st || st.app !== 'daily' || typeof st.z !== 'string') return d;
+  const b = Uint8Array.from(atob(st.z), c => c.charCodeAt(0)); return { app: 'daily', v: 1, records: JSON.parse(new TextDecoder().decode(await bytesOf(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))))) };
+}
 const Sync = {
   msg: '', busy: false, again: false, t: 0, fails: 0, down: false,
   status() { const y = meta.sync; if (!y || !y.on) return 'Sync is off.'; if (!navigator.onLine) return meta.dirty ? 'Offline. Changes are waiting to sync.' : 'Offline. Everything is synced.'; if (Sync.down) return 'Could not reach the sync address. Changes are waiting.'; if (meta.dirty) return Sync.busy ? 'Syncing.' : 'Changes are waiting to sync.'; return y.at ? 'Synced ' + ago(y.at) + '.' : 'Not synced yet.'; },
   start(url, code) {
-    url = C.address(url); code = String(code || '').trim().toLowerCase(); Sync.msg = '';
-    if (!url) Sync.msg = 'The address needs to start with https://';
+    const z = C.setup(url), k = C.setup(String(code || '').includes('#connect/') ? code : ''); url = z.url || k.url; code = z.code || k.code || String(code || '').trim().toLowerCase(); Sync.msg = '';
+    if (!url) Sync.msg = 'That address did not work. Paste the whole setup link, or an address that starts with https://';
     else if (code && (sameCode(code, meta.sb && meta.sb.code) || sameCode(code, localBrainCode()))) Sync.msg = 'That is your Second Brain code. Day Sheet needs its own, so nothing was connected.';
     else if (code && !C.CODE.test(code)) Sync.msg = 'That is not a Day Sheet code. Copy it from Settings on your other device, or leave it empty to make a new one.';
     if (Sync.msg) return paint();
-    const old = meta.sync && C.CODE.test(meta.sync.code || '') ? meta.sync.code : ''; setMeta('sync', { url, code: code || old || C.newCode(), on: true, at: 0 }); setMeta('dirty', true); paint(); Sync.run(true);
+    const old = meta.sync && C.CODE.test(meta.sync.code || '') ? meta.sync.code : ''; setMeta('sync', { url, code: code || old || C.newCode(), on: true, at: 0 }); setMeta('dirty', true); ui.con = null; paint(); Sync.run(true);
   },
+  short() { const y = meta.sync; return !y || !y.on ? ['only', 'Saved on this device only'] : !navigator.onLine ? ['off', 'Offline, saved here'] : Sync.down ? ['off', 'Saved here, still trying to sync'] : meta.dirty || Sync.busy ? ['wait', 'Saving to the cloud'] : y.at ? ['ok', 'Saved and synced'] : ['wait', 'Connecting']; },
   stop(why) { if (meta.sync) setMeta('sync', { ...meta.sync, on: false }); Sync.msg = why; clearTimeout(Sync.t); later(); },
   soon() { if (!meta.sync || !meta.sync.on) return; clearTimeout(Sync.t); Sync.t = setTimeout(() => Sync.run(), 1500); },
   async run(loud) {
     const y = meta.sync; if (!y || !y.on) return; if (Sync.busy) { Sync.again = true; return; } if (!navigator.onLine) { if (loud) { toast('You are offline. It will sync when you are back.'); } return later(); }
     if (!C.CODE.test(y.code) || sameCode(y.code, meta.sb && meta.sb.code) || sameCode(y.code, localBrainCode())) return Sync.stop('Sync stopped: the code matches Second Brain. Nothing was written.');
-    Sync.busy = true; if (loud) later();
+    Sync.busy = true; if (loud) later(); chip();
     try {
-      const c = C.classify(await fetchState(y.url, y.code));                 // always look first
+      const c = C.classify(await unpack(await fetchState(y.url, y.code)));                 // always look first
       if (c.type === 'coaching') return Sync.stop('Sync stopped: that code holds coaching data. Nothing was written to it.');
       if (c.type === 'foreign') return Sync.stop('Sync stopped: that code holds something that is not a Day Sheet. Nothing was written to it.');
       if (c.type === 'moved') return Sync.stop('Sync stopped: that address says this code has moved. Nothing was written.');
@@ -796,16 +923,19 @@ const Sync = {
       Sync.fails = 0; Sync.down = false; Sync.msg = ''; if (meta.sync && meta.sync.on && meta.sync.code === y.code) setMeta('sync', { ...meta.sync, at: Date.now() }); if (got || page() === 'settings') later(); if (loud) toast('Synced');
     } catch (e) {
       Sync.down = true; Sync.fails++; clearTimeout(Sync.t); Sync.t = setTimeout(() => { if (!document.hidden) Sync.run(); }, Math.min(3e5, 15000 * 2 ** Math.min(Sync.fails, 5))); if (loud) toast('Could not reach the sync address. Your changes are safe here.'); if (page() === 'settings') later();
-    } finally { Sync.busy = false; if (Sync.again) { Sync.again = false; Sync.soon(); } }
+    } finally { Sync.busy = false; setTimeout(chip, 0); if (Sync.again) { Sync.again = false; Sync.soon(); } }
   },
   /* the only place this app writes to a server. It runs straight after a read that came back empty or as a Day Sheet. */
   async push(y, seen) {
     if ((seen !== 'ok' && seen !== 'empty') || !C.CODE.test(y.code) || sameCode(y.code, meta.sb && meta.sb.code)) throw new Error('refused');
     const records = {}; recs.forEach((r, id) => { records[id] = r; });
-    const r = await fetch(y.url + '/state?code=' + encodeURIComponent(y.code), { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'daily', v: 1, records }) });
+    const r = await fetch(y.url + '/state?code=' + encodeURIComponent(y.code), { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined, credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: await pack(records) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
   }
 };
+
+const chipIn = () => { const [k, t] = Sync.short(); return h`<i class="dot ${k}"></i>${t}`; };
+function chip() { document.querySelectorAll('[data-chip]').forEach(e => { const s = val(chipIn()); if (e.innerHTML !== s) e.innerHTML = s; }); const s = $('[data-sync]'); if (s && s.textContent !== Sync.status()) s.textContent = Sync.status(); }
 
 /* ================= Second Brain: reads only ================= */
 const LOCAL_BRAIN = 'fctsb_fct_brain_v1';
@@ -837,12 +967,13 @@ const SB = {
 window.addEventListener('storage', e => { if (e.key === LOCAL_BRAIN && meta.sb && meta.sb.mode === 'local') SB.refresh(); });
 
 /* ================= clock, wake-ups, updates ================= */
-function wake() { const d = C.today(); if (d !== today) { today = d; ui.fullDay = ui.moreTops = false; flush(); if (typing() || dlg.open) stale = true; else paint(); SB.maybe(); } T.tick(); }
+function wake() { const d = C.today(); if (d !== today) { today = d; ui.fullDay = ui.moreTops = false; flush(); paychecks(); if (typing() || dlg.open) stale = true; else paint(); SB.maybe(); } T.tick(); }
 let minute = '';
-setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (page() === 'today' && !document.hidden) later(); if (!document.hidden && +m.slice(3) % 5 === 0) { Sync.run(); SB.maybe(); } } }, 1000);
+setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (page() === 'today' && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) SB.maybe(); } } }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { wake(); Sync.run(); SB.maybe(); checkUpdate(); } });
 window.addEventListener('pagehide', flush); window.addEventListener('pageshow', e => { if (e.persisted) { wake(); paint(); } });
-window.addEventListener('online', () => { Sync.run(); SB.maybe(); later(); }); window.addEventListener('offline', later);
+window.addEventListener('focus', () => { if (!meta.sync || Date.now() - (meta.sync.at || 0) > 15000) Sync.run(); });
+window.addEventListener('online', () => { Sync.fails = 0; Sync.run(); SB.maybe(); later(); }); window.addEventListener('offline', later);
 let waiting = null, reloading = false, reg = null, checked = 0;
 function checkUpdate() { if (reg && navigator.onLine && Date.now() - checked > 6e5) { checked = Date.now(); reg.update().catch(() => {}); } }
 async function worker() {
@@ -857,7 +988,7 @@ async function worker() {
 }
 (async function () {
   try { await load(); } catch (e) { DB.bad = true; }
-  today = C.today(); minute = C.nowTime(); cap.value = LS.get('draft') || ''; paint(); grow(cap); capHint();
+  today = C.today(); minute = C.nowTime(); connect(); cap.value = LS.get('draft') || ''; paychecks(); paint(); grow(cap); capHint(); toPart();
   document.body.dataset.ready = '1'; await worker(); if (recs.size) askPersist(); Sync.run(); SB.maybe();
 })();
 })();
