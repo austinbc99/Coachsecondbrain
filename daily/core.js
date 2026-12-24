@@ -1,5 +1,5 @@
 /* Day Sheet core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.3.0 */
+   No DOM in this file. daily-version: 2027.4.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -277,6 +277,24 @@ C.classify = function (d) {
 };
 C.address = function (u) {
   try { const x = new URL(String(u || '').trim()); if (x.protocol !== 'https:' || x.username || x.search || x.hash) return ''; return (x.origin + x.pathname).replace(/\/+$/, '').replace(/\/state$/, ''); } catch (e) { return ''; }
+};
+
+/* ---------- move file: locked with a passphrase, because it carries the sync code and the Second Brain link ---------- */
+C.ITER = 600000;
+const te = new TextEncoder(), bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+C.pass = p => String(p || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+const lockKey = async (pass, salt, iterations) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, await crypto.subtle.importKey('raw', te.encode(C.pass(pass)), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+const head = e => te.encode([e.app, e.v, e.iter, e.salt, e.iv].join('|')), sum = async u => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', u)));
+C.lock = async function (data, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), e = { app: 'daily-move', v: 1, iter: C.ITER, salt: b64(salt), iv: b64(iv) };
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: head(e) }, await lockKey(pass, salt, e.iter), te.encode(JSON.stringify(data))));
+  return JSON.stringify({ ...e, sum: await sum(c), data: b64(c) });
+};
+/* true only when the outside of the file is whole, so a wrong passphrase and a damaged file are told apart */
+C.whole = async function (e) { try { return e.v === 1 && e.iter >= 1e5 && e.iter <= 5e6 && bytes(e.salt).length === 16 && bytes(e.iv).length === 12 && e.sum === await sum(bytes(e.data)); } catch (x) { return false; } };
+C.unlock = async function (e, pass) {
+  try { const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(e.iv), additionalData: head(e) }, await lockKey(pass, bytes(e.salt), e.iter), bytes(e.data)))); return d && Array.isArray(d.records) ? d : null; } catch (x) { return null; }
 };
 
 /* ---------- reading Second Brain (never writes) ---------- */

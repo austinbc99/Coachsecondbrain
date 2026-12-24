@@ -1,7 +1,7 @@
-/* Day Sheet app. daily-version: 2027.3.0 */
+/* Day Sheet app. daily-version: 2027.4.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.3.0';
+const C = window.Core, VERSION = '2027.4.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -137,7 +137,7 @@ const planOf = d => get('plan:' + d) || {}, firstMove = d => { const f = get('fi
 const lower1 = s => /^I\b|^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1), stop = s => s.replace(/[.!\s]+$/, '');
 const ifThen = p => p.block && p.then ? h`If ${lower1(stop(p.block))} gets in the way, I will ${lower1(stop(p.then))}.` : p.then ? h`If something gets in the way, I will ${lower1(stop(p.then))}.` : p.block ? h`Could get in the way: ${lower1(stop(p.block))}.` : '';
 const closed = d => meta.closedDay === d || !!firstMove(C.add(d, 1)) || all('journal').some(j => j.date === d && j.text);
-const LEGACY = 'daily_identity_v1';                       // the older page's own storage: read, never written or removed
+const LEGACY = 'daily_identity_v1';                       // the older page's own storage: never changed or removed; a move file may copy it in where there is none
 function legacy() { try { const v = localStorage.getItem(LEGACY); return v ? C.identityData(JSON.parse(v)) : null; } catch (e) { return null; } }
 
 /* ================= focus timer: only timestamps are stored, so a locked phone or a closed app loses nothing ================= */
@@ -507,6 +507,7 @@ PAGES.settings = r => {
   ${SB.msg ? h`<p class="msg" role="status">${SB.msg}</p>` : ''}${sb ? h`<p>${sb.mode === 'local' ? 'Reading from Second Brain in this browser.' : 'Linked with its code.'} ${meta.sbCache ? 'Last read ' + ago(meta.sbCache.at) + '.' : 'Not read yet.'}</p><div class="acts"><button type="button" class="btn sm" data-a="sbrefresh">${SB.busy ? 'Reading' : 'Refresh now'}</button><button type="button" class="btn sm" data-a="sbforget">Forget Second Brain</button></div>` : ''}
   ${!sb || sb.needCode ? h`<form class="fields" data-f="brain"><label>Its web address<input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${sb ? sb.url : ''}"></label><label>Second Brain code<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">${sb ? 'Use this code' : 'Link'}</button></form>${!sb && SB.local() ? h`<button type="button" class="btn sm" data-a="sblocal">Read it from this browser instead</button>` : ''}` : ''}</section>
   <section><h2>Backup</h2><p class="soft">${meta.lastBackup ? 'Last exported ' + inl(C.ymd(new Date(meta.lastBackup))) + '.' : 'Not exported yet.'} The file is not locked, so keep it somewhere private.</p><div class="acts"><button type="button" class="btn sm" data-a="export">Export backup</button><button type="button" class="btn sm" data-a="import">Import backup</button></div>${legacy() ? h`<p class="soft">${meta.idImport === 'done' ? 'Your Identity page was brought in. Its own copy is untouched.' : 'The older Identity page has entries on this device.'}</p><button type="button" class="btn sm" data-a="legacy">${meta.idImport === 'done' ? 'Check it again' : 'Bring them in'}</button>` : ''}</section>
+  <section id="move"><h2>Move to a new address</h2><p class="soft">One locked file with everything here, including your sync code and the Second Brain link. Open it in Day Sheet at the new address or on a new device. Session notes and names read from Second Brain are not in it.</p><div class="acts"><button type="button" class="btn sm" data-a="sheet" data-v="moveout">Make a move file</button><button type="button" class="btn sm" data-a="import">Open a move file</button></div></section>
   <section><h2>Storage</h2><ul class="plain soft"><li>${plural(n, 'item')} on this device</li><li>${DB.bad ? 'Using backup storage. Export a backup, then restart the app.' : 'Saved in this device’s database'}</li><li>${meta.persisted ? 'Protected from automatic clean-up' : 'The browser may clear it if space runs out. Export a backup now and then.'}</li><li>${navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready to open offline' : 'Not ready offline yet'}</li><li>Version ${VERSION}</li></ul></section></div></div>`;
 };
 
@@ -579,6 +580,12 @@ SH.ex = a => {
   ${field('Note', h`<input name="note" maxlength="200" value="${x.note}" autocomplete="off">`)}${field('Day', h`<input type="date" name="date" value="${x.date}" max="${today}" required>`)}<p class="err" id="exerr" role="alert"></p><div class="acts"><button class="btn go">Save</button>${x.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${x.id}">Delete</button>` : ''}</div></form>`];
 };
 SH.import = a => ['Import backup', h`<p>${plural(a.n, 'item')}${a.when ? ', exported ' + a.when : ''}.</p><ul class="types"><li><button type="button" data-a="impmerge"><b>Add to what is here</b><small>Newer versions win. Nothing on this device is lost.</small></button></li><li><button type="button" data-a="impreplace"><b>Replace what is here</b><small>Goes back to exactly what is in the file. You can undo it right after.</small></button></li></ul>`];
+
+const passField = () => field('Passphrase', h`<input name="pass" type="text" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>`);
+SH.moveout = () => ['Make a move file', ui.move ? h`<p>Locked and checked. Keep the passphrase apart from the file, and delete the file when you are done.</p><div class="acts"><button type="button" class="btn go" data-a="movesend">Save or share</button></div>`
+  : h`<form class="fields" data-f="moveout"><p class="soft">Use 12 characters or more. You will type it on the other side. It is not saved anywhere, and the file cannot be opened without it.</p>${passField()}<p class="err" id="moveerr" role="alert"></p><div class="acts"><button class="btn go">Lock the file</button><button type="button" class="btn quiet" data-a="movepass">Make one for me</button></div></form>`];
+SH.movein = () => ['Open a move file', h`<form class="fields" data-f="movein">${passField()}<p class="err" id="moveerr" role="alert"></p><div class="acts"><button class="btn go">Open</button></div></form>`];
+SH.moveadd = a => ['Bring this in?', h`<p>${plural(a.live, 'item')}, saved ${shortDate(C.ymd(new Date(a.at)))}. ${plural(a.here, 'item')} here now.</p><p class="soft">Newer versions win and nothing here is lost. ${a.sync ? 'Your sync code comes with it. ' : ''}${a.sb ? 'So does the Second Brain link.' : ''}</p><div class="acts"><button type="button" class="btn go" data-a="movego">Bring it in</button></div>`];
 
 let backTo = null;
 function openSheet(name, args) {
@@ -692,6 +699,9 @@ const A = {
   async copycode() { try { await navigator.clipboard.writeText(meta.sync.code); toast('Code copied'); } catch (e) { toast('Press and hold the code to copy it.'); } },
   export() { const live = [...recs.values()].filter(r => !r.deleted); saveFile('day-sheet-' + today + '.json', 'application/json', JSON.stringify({ app: 'daily', type: 'backup', v: 1, exported: new Date().toISOString(), records: live }, null, 1)).then(ok => { if (ok) { setMeta('lastBackup', Date.now()); later(); } }); },
   import() { $('#imp').click(); },
+  movepass() { const f = dlg.querySelector('form'); f.elements.pass.value = C.newCode().slice(6, 26).match(/.{5}/g).join('-'); $('#moveerr').textContent = 'Write this down before you go on.'; },
+  async movesend() { if (await saveFile('day-sheet-move-' + today + '.json', 'application/json', ui.move)) { setMeta('lastBackup', Date.now()); ui.move = ''; closeSheet(); toast('Check that you can see the file before you move on.'); } },
+  async movego() { const d = ui.moveIn; ui.moveIn = null; closeSheet(); if (d) toast(await Move.bring(d)); paint(); },
   impmerge() { const l = ui.imp; closeSheet(); const w = l.filter(r => { const p = C.pick(recs.get(r.id), r); return p === r && !C.same(recs.get(r.id), r); }); mergeIn(w); setMeta('dirty', true); Sync.soon(); paint(); toast(w.length ? plural(w.length, 'item') + ' added or updated' : 'Everything in that file is already here.'); },
   impreplace() { const ids = new Set(ui.imp.map(r => r.id)), other = [...recs.values()].filter(r => !r.deleted && !ids.has(r.id)); closeSheet(); const l = ui.imp; undoable('Restored from the file', [...ids, ...other.map(r => r.id)], () => write([...l, ...other.map(r => ({ id: r.id, kind: r.kind, deleted: true }))])); },
   update() { flush(); if (waiting) { reloading = true; waiting.postMessage('use-new-version'); } else location.reload(); }
@@ -792,7 +802,17 @@ const F = {
   pot(d, f) { const o = amt(d, f); if (!o) return; const x = { title: d.get('title').trim(), target: o, by: d.get('by') || '' }; if (!x.title) return; if (f.dataset.id) edit(f.dataset.id, x); else add('pot', { ...x, order: Date.now() }); closeSheet(); paint(); },
   potadd(d, f, way) { const o = amt(d, f); if (!o) return; const n = way === '-1' ? -o : o; if (n < 0 && potSum(f.dataset.id) + n < 0) { f.querySelector('[data-err]').textContent = 'There is only ' + usd(potSum(f.dataset.id), true) + ' in there.'; return; } add('potlog', { potId: f.dataset.id, amount: n, date: today, at: Date.now() }); closeSheet(); paint(); },
   brain(d) { const url = C.address(d.get('url')), code = d.get('code').trim(); if (!url) { SB.msg = 'The address needs to start with https://'; return paint(); } if (!code) { SB.msg = 'Enter the Second Brain code.'; return paint(); } SB.link({ mode: 'code', url, code }); },
-  sync(d) { Sync.start(d.get('url'), d.get('code')); }
+  sync(d) { Sync.start(d.get('url'), d.get('code')); },
+  async moveout(d, f) {
+    const p = C.pass(d.get('pass')), say = m => { const e = $('#moveerr'); if (e) e.textContent = m; }; if (p.length < 12) return say('Use at least 12 characters.');
+    const b = f.querySelector('.go'); if (b.disabled) return; b.disabled = true; say('Locking.');
+    try { const t = await C.lock(Move.pack(), p); if (!await C.unlock(JSON.parse(t), p)) throw 0; ui.move = t; reSheet(); } catch (e) { say('The file could not be made on this device.'); b.disabled = false; }
+  },
+  async movein(d, f) {
+    const b = f.querySelector('.go'), say = m => { const e = $('#moveerr'); if (e) e.textContent = m; }; if (b.disabled) return; b.disabled = true; say('Opening.');
+    const x = await C.unlock(ui.moveFile, d.get('pass')); if (!x) { say('That passphrase does not open this file. Nothing was changed.'); b.disabled = false; return; }
+    ui.moveIn = x; ui.moveFile = null; const y = x.meta || {}; openSheet('moveadd', { at: +x.at || Date.now(), live: x.records.filter(r => r && !r.deleted).length, here: [...recs.values()].filter(r => !r.deleted).length, sync: !!(y.sync && y.sync.on), sb: !!y.sb });
+  }
 };
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const f = A[b.dataset.a]; if (f) f(b, e); });
@@ -867,12 +887,36 @@ async function saveFile(name, type, text) {
 async function readImport(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { return toast('That file could not be read as a backup.'); }
   if (d && (d.athletes || d.programs || d.sessions || (d.state && d.state.athletes))) return toast('That is a Second Brain file, not a Day Sheet backup. Nothing was changed.');
+  if (d && d.app === 'coachos-move') return toast('That is a Second Brain move file. Open it in Second Brain.');
+  if (d && d.app === 'daily-move') { if (!await C.whole(d)) return toast('That file is damaged. Make a new one. Nothing was changed.'); ui.moveFile = d; return openSheet('movein'); }
   if (d && d.app !== 'daily') { const o = C.identityData(d); if (o) return openSheet('legacy', { data: o }); }
   if (!d || d.app !== 'daily' || !Array.isArray(d.records)) return toast('That is not a Day Sheet backup. Nothing was changed.');
   const m = new Map(); d.records.map(C.clean).filter(r => r && !r.deleted).forEach(r => m.set(r.id, C.pick(m.get(r.id), r))); ui.imp = [...m.values()]; if (!ui.imp.length) return toast('That backup is empty.');
   openSheet('import', { n: ui.imp.length, when: typeof d.exported === 'string' && C.isDate(d.exported.slice(0, 10)) ? shortDate(d.exported.slice(0, 10)) : '' });
 }
 function mergeIn(list) { const ch = []; list.forEach(r => { const o = recs.get(r.id), w = C.pick(o, r); if (w !== o) { index(w); ch.push(w); } }); if (ch.length) { persist(ch); if (channel) channel.postMessage({ recs: ch }); } return ch.length; }
+
+/* ================= move file: every record, deletions too, plus the settings a backup leaves out ================= */
+const Move = {
+  pack() { const m = {}; ['sync', 'sb', 'idImport', 'closedDay'].forEach(k => { if (meta[k]) m[k] = meta[k]; }); let page = null; try { if (meta.idImport !== 'done') page = localStorage.getItem(LEGACY); } catch (e) {} return { at: Date.now(), records: [...recs.values()], meta: m, draft: LS.get('draft') || '', page }; },
+  async bring(d) {
+    const list = d.records.map(C.clean).filter(Boolean), m = d.meta && typeof d.meta === 'object' ? d.meta : {}; mergeIn(list);
+    const y = m.sync, s = m.sb, sbCode = (meta.sb && meta.sb.code) || (s && s.code) || ''; let note = '';
+    if (s && !meta.sb && (s.mode === 'local' || (s.mode === 'code' && C.address(s.url) && s.code && !C.CODE.test(String(s.code).trim().toLowerCase())))) await setMeta('sb', { mode: s.mode, url: C.address(s.url), code: s.mode === 'code' ? String(s.code) : '', ...(s.needCode ? { needCode: true } : {}) });
+    if (y && C.CODE.test(y.code || '') && C.address(y.url) && !sameCode(y.code, sbCode) && !sameCode(y.code, localBrainCode())) {
+      if (!meta.sync || (!meta.sync.on && !C.CODE.test(meta.sync.code || ''))) await setMeta('sync', { url: C.address(y.url), code: y.code, on: !!y.on, at: 0 }); else if (meta.sync.code !== y.code) note = ' This device kept its own sync code.';
+    }
+    if (m.idImport && !meta.idImport) await setMeta('idImport', m.idImport); if (C.isDate(m.closedDay) && !meta.closedDay) await setMeta('closedDay', m.closedDay);
+    if (d.draft && !cap.value && typeof d.draft === 'string') { cap.value = d.draft; LS.set('draft', d.draft); grow(cap); }
+    try { if (typeof d.page === 'string' && !localStorage.getItem(LEGACY)) localStorage.setItem(LEGACY, d.page); } catch (e) {}
+    setMeta('dirty', true);
+    /* read it back from the database before saying it worked */
+    let have = new Map(); try { (await DB.tx('records', 'readonly', q => q.getAll())).forEach(r => have.set(r.id, r)); } catch (e) {}
+    const short = list.filter(r => { const h = have.get(r.id); return !h || h.updatedAt < r.updatedAt; }).length;
+    Sync.run(); SB.maybe();
+    return short ? plural(short, 'item') + ' did not save. Keep the file and try again.' : plural(list.filter(r => !r.deleted).length, 'item') + ' from the file are here.' + note;
+  }
+};
 
 /* ================= sync: its own code, merge by record, never writes over anything that is not a Day Sheet ================= */
 const localBrainCode = () => { try { return (localStorage.getItem('fctsb_fct_sync_code') || '').trim(); } catch (e) { return ''; } };

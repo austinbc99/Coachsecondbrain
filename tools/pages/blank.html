@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sign-in test">
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials"><title>Sign-in test</title>
+<style>body{background:#0e0f11;color:#efefef;font:18px/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:calc(48px + env(safe-area-inset-top)) 24px 24px}h1{font-size:28px;margin:0 0 12px}p{margin:0 0 14px;max-width:32em}button{font:inherit;min-height:48px;padding:0 20px;border:0;border-radius:10px;background:#efefef;color:#0e0f11}</style></head>
+<body><h1>You are signed in.</h1><p id="how"></p><p id="man"></p><p>This page is empty on purpose. No athlete data is here yet.</p><button onclick="location.reload()">Reload</button>
+<script>
+var home=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+document.getElementById('how').textContent=home?'Opened from the Home Screen: pass.':'Opened in the browser. Now add it to the Home Screen and open it from there.';
+fetch('manifest.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(){document.getElementById('man').textContent='Files load behind the sign-in: pass.';}).catch(function(){document.getElementById('man').textContent='Files did not load behind the sign-in. Take a screenshot of this.';});
+</script></body></html>
