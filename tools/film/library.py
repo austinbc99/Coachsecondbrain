@@ -53,7 +53,7 @@ def confirm(cid, grade, repo, note='', date=None):
     if not s: sys.exit(f'no clip {cid}')
     auto = s['auto'] or {}
     g = (auto.get('grade') if grade.lower() == 'ok' else grade.upper())
-    if g not in ORDER: sys.exit('grade must be A-F or ok')
+    if g not in list(ORDER): sys.exit('grade must be A-F or ok')
     coach = dict(grade=g, note=note, date=date or datetime.date.today().isoformat(), agreed=(g == auto.get('grade')))
     full_p = os.path.join(base, s['athId'], cid + '.json')
     with open(full_p) as f: clip = json.load(f)
@@ -80,9 +80,10 @@ def stats(repo):
     _, ip, _, _ = paths(repo)
     idx = load_index(ip); out = {}
     for c in idx['clips']:
-        if not c.get('coach') or not (c.get('auto') or {}).get('grade'): continue
-        m = out.setdefault(c['move'], dict(n=0, exact=0, within1=0))
+        if not c.get('coach'): continue
+        m = out.setdefault(c['move'], dict(n=0, exact=0, within1=0, unread=0))
         m['n'] += 1
+        if not (c.get('auto') or {}).get('grade'): m['unread'] += 1; continue      # no draft counts as a miss
         d = abs(ORDER.index(c['coach']['grade']) - ORDER.index(c['auto']['grade']))
         m['exact'] += d == 0; m['within1'] += d <= 1
     return out
