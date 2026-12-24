@@ -1,5 +1,5 @@
 /* Day Sheet core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.1.0 */
+   No DOM in this file. daily-version: 2027.2.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -145,22 +145,26 @@ C.ics = function (ev, now) {
 /* ---------- records: checking and merging ---------- */
 const S = 's', D = 'd', N = 'n', B = 'b', A = 'a';
 C.KINDS = {
-  task: { title: S, date: D, slot: S, order: N, done: B, doneAt: N, goalId: S, week: D, moves: A },
+  task: { title: S, date: D, slot: S, order: N, done: B, doneAt: N, goalId: S, week: D, moves: A, past: B },
   event: { title: S, date: D, time: S, end: S, repeat: S, until: D, notes: S, skip: A },
   inbox: { text: S, at: N }, goal: { title: S, quarter: S, next: S, done: B, order: N },
   day: { date: D, type: S }, daytype: { n: N, focus: N, who: B }, ritual: { name: S, types: A, order: N }, tick: { date: D, ritualId: S },
   focus: { date: D, minutes: N, taskId: S, title: S, at: N }, lift: { date: D, name: S, mode: S, sets: A, dist: N, unit: S, secs: N, note: S, at: N },
   journal: { date: D, p: N, q: S, text: S }, jline: { date: D, text: S, at: N }, cnote: { athId: S, name: S, text: S, date: D, at: N },
-  review: { week: D, wins: S, closed: B }, settings: { week: A, prompts: A, units: S }
+  review: { week: D, wins: S, closed: B }, settings: { week: A, prompts: A, units: S, line: S },
+  identity: { who: S, goal: S, target: N, by: D, proof: S, when: S, then: S, auto: B, archived: B, base: N, order: N },
+  vote: { date: D, identityId: S, inc: N }, bump: { date: D, identityId: S, n: N },
+  plan: { date: D, block: S, then: S }, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
 };
 const okType = (t, v) => t === S ? typeof v === 'string' : t === N ? typeof v === 'number' && isFinite(v) : t === B ? typeof v === 'boolean' : t === A ? Array.isArray(v) : v === '' || C.isDate(v);
+C.known = k => Object.prototype.hasOwnProperty.call(C.KINDS, k);
 /* every record that comes from a file or the network passes through here */
 C.clean = function (r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
-  if (typeof r.id !== 'string' || !r.id || r.id.length > 200 || !Object.prototype.hasOwnProperty.call(C.KINDS, r.kind)) return null;
+  if (typeof r.id !== 'string' || !r.id || r.id.length > 200 || typeof r.kind !== 'string' || !/^[a-z]{1,24}$/.test(r.kind)) return null;
   if (typeof r.updatedAt !== 'number' || !isFinite(r.updatedAt) || r.updatedAt < 0) return null;
   if (r.deleted) return { id: r.id, kind: r.kind, updatedAt: r.updatedAt, deleted: true };
-  const o = {}, sc = C.KINDS[r.kind];
+  const o = {}, sc = C.known(r.kind) ? C.KINDS[r.kind] : {};     // a kind from a newer version is carried along untouched, never dropped
   Object.keys(r).forEach(k => { if (k === '__proto__' || k === 'constructor') return; if (sc[k] && !okType(sc[k], r[k])) return; o[k] = r[k]; });
   delete o.deleted;
   if (sc.date && r.kind !== 'task' && !C.isDate(o.date)) return null;
@@ -180,6 +184,34 @@ C.pick = function (a, b) {
   const x = canon(a), y = canon(b); return x === y ? a : x > y ? a : b;
 };
 C.same = (a, b) => !!a && !!b && a.updatedAt === b.updatedAt && canon(a) === canon(b);
+
+/* ---------- the older standalone Identity page: rebuild its data to a known shape, then to records ---------- */
+C.identityData = function (x) {
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v), s = v => typeof v === 'string' ? v.trim().slice(0, 2000) : '', n = v => { v = Math.round(+v); return v > 0 && v < 1e9 ? v : 0; };
+  if (!obj(x) || !Array.isArray(x.ids) || !obj(x.days)) return null;
+  const key = v => s(v).replace(/[^\w-]/g, '').slice(0, 60), seen = new Set();
+  const uniq = (v, i, p) => { let k = key(v) || p + i; while (seen.has(p + k)) k += 'x'; seen.add(p + k); return k; };
+  const out = { line: s(x.line), ids: [], days: [], resets: [] };
+  x.ids.filter(obj).slice(0, 200).forEach((g, i) => { if (!s(g.who) && !s(g.proof)) return; out.ids.push({ key: uniq(g.id, i, 'i'), who: s(g.who), goal: s(g.goal), target: n(g.target), by: C.isDate(g.by) ? g.by : '', count: n(g.count), proof: s(g.proof), when: s(g.when), then: s(g.then), auto: !!g.auto, archived: !!g.archived, votes: Object.keys(obj(g.votes) ? g.votes : {}).filter(d => C.isDate(d) && g.votes[d]) }); });
+  Object.keys(x.days).filter(d => C.isDate(d) && obj(x.days[d])).sort().forEach(d => { const a = x.days[d], b = { date: d, main: s(a.main), done: !!a.mainDone, block: s(a.block), plan: s(a.plan), win: s(a.win), thanks: s(a.thanks), next: s(a.next) }; if (b.main || b.block || b.plan || b.win || b.thanks || b.next) out.days.push(b); });
+  (Array.isArray(x.resets) ? x.resets : []).filter(r => obj(r) && C.isDate(r.date)).slice(0, 2000).forEach((r, i) => { if (s(r.what) || s(r.teach) || s(r.step)) out.resets.push({ key: uniq(r.id, i, 'r'), date: r.date, what: s(r.what), teach: s(r.teach), step: s(r.step), done: !!r.done }); });
+  return out.ids.length || out.days.length || out.resets.length || out.line ? out : null;
+};
+/* fixed ids, so the same data brought in twice, or on two devices, lands on the same records */
+C.identityRecords = function (o, today, slots, q) {
+  const R = [], at = 1000, put = (id, kind, v) => R.push({ id, kind, updatedAt: at, ...v }); let away = 0;
+  o.ids.forEach((g, i) => { const id = 'identity:imp-' + g.key; let arch = g.archived; if (!arch && --slots < 0) { arch = true; away++; }
+    put(id, 'identity', { who: g.who, goal: g.goal, target: g.target, by: g.by, proof: g.proof, when: g.when, then: g.then, auto: g.auto, archived: arch, base: g.count, order: i + 1 });
+    g.votes.forEach(d => put('vote:' + d + ':' + id, 'vote', { date: d, identityId: id, inc: 0 })); });     // the count already includes these
+  o.days.forEach(d => {
+    if (d.main) put('task:imp-' + d.date, 'task', { title: d.main, date: d.date, slot: 'one', done: d.done, doneAt: d.done ? C.toDate(d.date).getTime() : 0, order: 0, past: d.date < today });
+    if (d.block || d.plan) put('plan:' + d.date, 'plan', { date: d.date, block: d.block, then: d.plan });
+    [d.win, d.thanks].forEach((t, p) => { if (t) put('journal:' + d.date + ':' + p, 'journal', { date: d.date, p, q: q[p], text: t }); });
+    if (d.next) put('first:' + C.add(d.date, 1), 'first', { date: C.add(d.date, 1), text: d.next });
+  });
+  o.resets.forEach(r => { const id = 'reset:imp-' + r.key, t = r.step && !r.done ? 'task:imp-r-' + r.key : ''; put(id, 'reset', { date: r.date, what: r.what, teach: r.teach, step: r.step, taskId: t }); if (t) put(t, 'task', { title: r.step, date: '', slot: '', done: false, order: 0 }); });
+  return { records: R, away };
+};
 
 /* ---------- sync safety ---------- */
 C.CODE = /^daily-[a-z2-9]{24}$/;

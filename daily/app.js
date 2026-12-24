@@ -1,7 +1,7 @@
-/* Day Sheet app. daily-version: 2027.1.0 */
+/* Day Sheet app. daily-version: 2027.2.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.1.0';
+const C = window.Core, VERSION = '2027.2.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -36,7 +36,7 @@ const DB = {
 };
 const by = {}; Object.keys(C.KINDS).forEach(k => { by[k] = new Map(); });
 const recs = new Map(), meta = {};
-const index = r => { recs.set(r.id, r); if (r.deleted) by[r.kind].delete(r.id); else by[r.kind].set(r.id, r); };
+const index = r => { recs.set(r.id, r); if (!by[r.kind]) return; if (r.deleted) by[r.kind].delete(r.id); else by[r.kind].set(r.id, r); };
 const get = id => { const r = recs.get(id); return r && !r.deleted ? r : null; };
 const all = k => [...by[k].values()];
 let saving = 0, saveFailed = false;
@@ -63,7 +63,7 @@ async function load() {
   list.map(C.clean).filter(Boolean).forEach(index);
   let parked = []; try { parked = Object.values(JSON.parse(LS.get('parked') || '{}')); } catch (e) {}
   const back = parked.map(C.clean).filter(Boolean); back.forEach(r => index(C.pick(recs.get(r.id), r)));
-  ['sync', 'sb', 'sbCache', 'dirty', 'timer', 'persisted', 'lastBackup'].forEach(k => { const v = LS.get('meta.' + k); if (v) try { m[k] = JSON.parse(v); } catch (e) {} });
+  ['sync', 'sb', 'sbCache', 'dirty', 'timer', 'persisted', 'lastBackup', 'idImport', 'closedDay'].forEach(k => { const v = LS.get('meta.' + k); if (v) try { m[k] = JSON.parse(v); } catch (e) {} });
   Object.assign(meta, m);
   if (back.length && !DB.bad) { try { await DB.tx('records', 'readwrite', s => { back.forEach(r => s.put(recs.get(r.id))); }); LS.del('parked'); } catch (e) {} }
 }
@@ -91,8 +91,9 @@ async function askPersist() { if (asked || !navigator.storage || !navigator.stor
 const TYPES = ['coaching', 'off', 'travel', 'light'];
 const TYPE = { coaching: { name: 'Coaching', n: 3, focus: 45, who: true, about: 'A full day on the floor.' }, off: { name: 'Off', n: 2, focus: 60, who: false, about: 'No clients. Time for your own work.' }, travel: { name: 'Travel', n: 1, focus: 0, who: false, about: 'On the road. Keep it to one or two things.' }, light: { name: 'Light', n: 1, focus: 20, who: true, about: 'Low energy or a short day.' } };
 const WEEK = ['off', 'coaching', 'coaching', 'coaching', 'coaching', 'coaching', 'off'];
-const PROMPTS = ['What went well?', 'What did I learn?', 'What would I change?'];
-const cfg = () => { const s = get('settings:main') || {}; return { week: Array.isArray(s.week) && s.week.length === 7 ? s.week.map((t, i) => TYPE[t] ? t : WEEK[i]) : WEEK, prompts: PROMPTS.map((p, i) => (s.prompts && s.prompts[i]) || p), units: s.units === 'kg' ? 'kg' : 'lb' }; };
+const OLD_PROMPTS = ['What went well?', 'What did I learn?', 'What would I change?'];
+const PROMPTS = ['One win from today', 'One thing I’m grateful for', 'What would I change?'];
+const cfg = () => { const s = get('settings:main') || {}; return { week: Array.isArray(s.week) && s.week.length === 7 ? s.week.map((t, i) => TYPE[t] ? t : WEEK[i]) : WEEK, prompts: PROMPTS.map((p, i) => (s.prompts && s.prompts[i] && s.prompts[i] !== OLD_PROMPTS[i] && s.prompts[i]) || p), line: s.line || '', units: s.units === 'kg' ? 'kg' : 'lb' }; };
 const setCfg = o => put({ id: 'settings:main', kind: 'settings', ...cfg(), ...o });
 const typeInfo = t => { const r = get('daytype:' + t) || {}, d = TYPE[t]; return { ...d, id: t, n: Math.min(5, Math.max(1, Math.round(r.n || d.n))), focus: Math.min(600, Math.max(0, r.focus == null ? d.focus : r.focus)), who: r.who == null ? d.who : r.who }; };
 const typeOf = date => { const d = get('day:' + date); return typeInfo(d && TYPE[d.type] ? d.type : cfg().week[C.dow(date)]); };
@@ -105,7 +106,7 @@ const oneOf = date => tasksOn(date).find(t => t.slot === 'one') || null;
 const topsOf = date => { const one = oneOf(date); return tasksOn(date).filter(t => (t.slot === 'top' || t.slot === 'one') && t !== one); };
 const openTasks = () => all('task').filter(t => !t.done).sort((a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : ord(a, b));
 const nextOrder = () => all('task').reduce((m, t) => Math.max(m, t.order || 0), 0) + 1;
-const leftovers = () => all('task').filter(t => !t.done && t.date && t.date < today && t.date >= C.add(today, -14)).sort((a, b) => a.date > b.date ? -1 : 1);
+const leftovers = () => all('task').filter(t => !t.done && !t.past && t.date && t.date < today && t.date >= C.add(today, -14)).sort((a, b) => a.date > b.date ? -1 : 1);
 const minutesOn = date => all('focus').filter(f => f.date === date).reduce((n, f) => n + (f.minutes || 0), 0);
 const ritualsOn = date => { const t = typeOf(date).id; return all('ritual').filter(r => !r.types || !r.types.length || r.types.includes(t)).sort(ord); };
 const evSort = (a, b) => (a.time || '') < (b.time || '') ? -1 : (a.time || '') > (b.time || '') ? 1 : 0;
@@ -124,6 +125,19 @@ const inl = d => { const s = dayName(d); return / /.test(s) ? s : s.toLowerCase(
 const shortDate = d => fmt(d, d.slice(0, 4) === today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 const hm = m => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
 const Q = q => /^\d{4}-Q[1-4]$/.test(q) ? 'Q' + q[6] + ' ' + q.slice(0, 4) : 'No quarter';
+
+/* ================= identity: checks are one record per day, the count is added up, so two devices never lose each other's ================= */
+const idents = () => all('identity').filter(g => !g.archived).sort(ord), MAXID = 3;
+const voteId = (g, d) => 'vote:' + d + ':' + g, voted = (g, d) => !!get(voteId(g, d)), votesOf = id => all('vote').filter(v => v.identityId === id);
+const countOf = g => Math.max(0, Math.round((g.base || 0) + votesOf(g.id).reduce((n, v) => n + (v.inc || 0), 0) + all('bump').filter(b => b.identityId === g.id).reduce((n, b) => n + (b.n || 0), 0)));
+function toggleVote(id, d) { const g = get(id); if (!g || d > today) return; if (voted(id, d)) drop(voteId(id, d)); else put({ id: voteId(id, d), kind: 'vote', date: d, identityId: id, inc: g.auto && g.target ? 1 : 0 }); }
+const bump = (id, n) => add('bump', { date: today, identityId: id, n });
+const planOf = d => get('plan:' + d) || {}, firstMove = d => { const f = get('first:' + d); return f ? f.text.trim() : ''; };
+const lower1 = s => /^I\b|^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1), stop = s => s.replace(/[.!\s]+$/, '');
+const ifThen = p => p.block && p.then ? h`If ${lower1(stop(p.block))} gets in the way, I will ${lower1(stop(p.then))}.` : p.then ? h`If something gets in the way, I will ${lower1(stop(p.then))}.` : p.block ? h`Could get in the way: ${lower1(stop(p.block))}.` : '';
+const closed = d => meta.closedDay === d || !!firstMove(C.add(d, 1)) || all('journal').some(j => j.date === d && j.text);
+const LEGACY = 'daily_identity_v1';                       // the older page's own storage: read, never written or removed
+function legacy() { try { const v = localStorage.getItem(LEGACY); return v ? C.identityData(JSON.parse(v)) : null; } catch (e) { return null; } }
 
 /* ================= focus timer: only timestamps are stored, so a locked phone or a closed app loses nothing ================= */
 const T = {
@@ -166,11 +180,14 @@ const taskRow = (t, o = {}) => h`<li class="row ${t.done ? 'is-done' : ''}" data
 const itemRow = (x, date, cls) => h`<li class="item ${cls || ''} ${x.who ? 'is-who' : ''}"><button type="button" data-a="${x.who ? 'slot' : 'sheet'}" ${x.who ? h`data-date="${date}" data-id="${x.slot}"` : h`data-v="event" data-date="${date}" data-id="${x.ev.id}"`}><time>${x.time ? C.clock(x.time) : 'All day'}</time><span>${x.title}</span></button></li>`;
 
 function nudge() {
-  const left = leftovers(), dow = C.dow(today), h24 = new Date().getHours();
+  const left = leftovers(), dow = C.dow(today), h24 = new Date().getHours(), yd = C.add(today, -1);
+  if (h24 < 4 && !closed(yd) && tasksOn(yd).length) return h`<button type="button" class="nudge" data-a="sheet" data-v="evening" data-date="${yd}"><span>Up late? ${fmt(yd, { weekday: 'long' })} is still open</span><b>Close it</b></button>`;
+  if (!meta.idImport && legacy()) return h`<button type="button" class="nudge" data-a="legacy"><span>Your Identity page can move in here</span><b>Look</b></button>`;
   if (left.length) return h`<button type="button" class="nudge" data-a="sheet" data-v="carry"><span>${plural(left.length, 'thing')} left over from ${left.every(t => t.date === C.add(today, -1)) ? 'yesterday' : 'earlier'}</span><b>Sort</b></button>`;
   const wk = dow === 0 ? C.monday(today) : dow === 1 ? C.add(today, -7) : '';
   if (wk) { const r = get('review:' + wk), used = all('task').some(t => (t.date && t.date >= wk && t.date <= C.add(wk, 6))) || all('focus').some(f => f.date >= wk && f.date <= C.add(wk, 6)); if (used && !(r && r.closed)) return h`<a class="nudge" href="#review/${wk}"><span>${dow ? 'Last week is still open' : 'Review the week, set the next one'}</span><b>Review</b></a>`; }
-  if (h24 >= 19 && recs.size && !all('journal').some(j => j.date === today && j.text)) return h`<a class="nudge" href="#journal"><span>Three short questions about today</span><b>Journal</b></a>`;
+  if (h24 >= 18 && recs.size && !closed(today)) return h`<button type="button" class="nudge" data-a="sheet" data-v="evening" data-date="${today}"><span>Close the day, plan tomorrow</span><b>Start</b></button>`;
+  if (h24 >= 4 && h24 < 11 && oneOf(today) && !get('plan:' + today) && (idents().length || cfg().line)) return h`<button type="button" class="nudge calm" data-a="sheet" data-v="start"><span>What could get in the way today?</span><b>Plan for it</b></button>`;
   return '';
 }
 PAGES.today = () => {
@@ -181,7 +198,9 @@ PAGES.today = () => {
   const nowAt = cut.findIndex(x => x.time && C.mins(x.time) > now);
   const rit = ritualsOn(today), mins = minutesOn(today) + (meta.timer && meta.timer.date === today ? Math.floor(T.elapsed(meta.timer) / 6e4) : 0);
   const word = ['', 'Top one', 'Top two', 'Top three', 'Top four', 'Top five'][ty.n], done = shown.filter(t => t.done).length;
-  const rituals = h`${rit.length ? h`<section aria-labelledby="h-rit"><h2 id="h-rit" class="vh">Rituals</h2><ul class="ticks">${rit.map(r => { const on = !!get('tick:' + today + ':' + r.id); return h`<li><button type="button" role="checkbox" aria-checked="${on ? 'true' : 'false'}" class="tick ${on ? 'on' : ''}" data-a="tick" data-id="${r.id}"><i>${ic('check')}</i>${r.name}</button></li>`; })}</ul></section>`
+  const ids = idents(), voteN = ids.filter(g => voted(g.id, today)).length, first = one ? '' : firstMove(today);
+  const idTick = !ids.length ? '' : h`<li><button type="button" class="tick ${voteN === ids.length ? 'on' : ''}" ${ids.length === 1 ? h`role="checkbox" aria-checked="${voteN ? 'true' : 'false'}" data-a="vote" data-id="${ids[0].id}" data-date="${today}"` : h`data-a="sheet" data-v="votes"`}><i>${ic('check')}</i><span>${ids.length === 1 ? ids[0].proof : 'Identity, ' + voteN + ' of ' + ids.length}</span></button></li>`;
+  const rituals = h`${rit.length || ids.length ? h`<section aria-labelledby="h-rit"><h2 id="h-rit" class="vh">Rituals</h2><ul class="ticks">${rit.map(r => { const on = !!get('tick:' + today + ':' + r.id); return h`<li><button type="button" role="checkbox" aria-checked="${on ? 'true' : 'false'}" class="tick ${on ? 'on' : ''}" data-a="tick" data-id="${r.id}"><i>${ic('check')}</i>${r.name}</button></li>`; })}${idTick}</ul></section>`
     : wide.matches || !recs.size ? h`<button type="button" class="link" data-a="sheet" data-v="ritual">Add a daily ritual</button>` : ''}`;
   return h`<div class="todaypage">
   <header class="head"><div><h1>${fmt(today, { weekday: 'long' })}</h1><p class="soft">${fmt(today, { month: 'long', day: 'numeric' })}</p></div>
@@ -189,7 +208,7 @@ PAGES.today = () => {
   <div class="cols"><div class="col">
   <section class="tape ${one ? one.done ? 'is-done' : '' : 'is-empty'}" aria-label="One thing today">
     ${one ? h`<div class="tapetop"><button type="button" class="onet" data-a="sheet" data-v="task" data-id="${one.id}"><strong>${one.title}</strong>${goal ? h`<small>Toward ${goal.title}</small>` : ''}</button>${box(one)}</div>`
-      : h`<button type="button" class="onet" data-a="sheet" data-v="pick" data-id="one"><strong>What is the one thing today?</strong><small>Pick it or write it</small></button>`}
+      : h`<button type="button" class="onet" data-a="sheet" data-v="start"><strong>${first || 'What is the one thing today?'}</strong><small>${first ? 'Your first move from last night. Tap to set it.' : 'Pick it or write it'}</small></button>`}
     <div class="tapefoot">${meta.timer ? h`<a class="btn ink sm" href="#focus"><span data-live="time">${T.face(meta.timer)}</span></a>` : h`<button type="button" class="btn ink sm" data-a="focusone">${ic('play')}Start focus</button>`}<a href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
   </section>
   ${nudge()}
@@ -252,6 +271,24 @@ PAGES.goals = () => {
   const g = all('goal'), cur = C.quarter(today), qs = [...new Set(g.map(x => x.quarter || ''))].sort((a, b) => (a === cur ? -1 : b === cur ? 1 : a < b ? -1 : 1));
   return h`${head(wide.matches ? 'Goals' : 'Plan')}${planTabs('goals')}${g.length ? qs.map(q => h`<section><h2>${Q(q)}</h2><ul class="goals">${g.filter(x => (x.quarter || '') === q).sort((a, b) => !!a.done - !!b.done || ord(a, b)).map(x => { const t = all('task').filter(k => k.goalId === x.id), one = oneOf(today); return h`<li class="${x.done ? 'is-done' : ''}"><button type="button" class="rowt" data-a="sheet" data-v="goal" data-id="${x.id}"><span>${x.title}</span><small>${x.done ? 'Reached' : x.next ? 'Next: ' + x.next : 'No next step yet'}${t.length ? '. ' + t.filter(k => k.done).length + ' of ' + plural(t.length, 'task') + ' done' : ''}</small></button>${x.done ? '' : one && one.goalId === x.id ? h`<p class="soft">This is today’s one thing.</p>` : h`<button type="button" class="btn sm" data-a="goalone" data-id="${x.id}">${x.next ? 'Make it today’s one thing' : 'Set the next step'}</button>`}</li>`; })}</ul></section>`)
     : blank('No goals yet. Keep it to two or three a quarter, each with one next step you can do this week.')}<button type="button" class="btn" data-a="sheet" data-v="goal">${ic('plus')}Add a goal</button>`;
+};
+
+/* ----- identity ----- */
+const dueText = g => { if (!g.by) return ''; const n = C.diff(today, g.by); return n > 1 ? n + ' days left' : n === 1 ? '1 day left' : n === 0 ? 'due today' : 'was due ' + shortDate(g.by); };
+const voteRow = (g, d) => h`<div class="row vote ${voted(g.id, d) ? 'is-done' : ''}"><button type="button" class="chk ${voted(g.id, d) ? 'on' : ''}" role="checkbox" aria-checked="${voted(g.id, d) ? 'true' : 'false'}" aria-label="${g.proof || g.who}" data-a="vote" data-id="${g.id}" data-date="${d}">${ic('check')}</button><button type="button" class="rowt" tabindex="-1" aria-hidden="true" data-a="vote" data-id="${g.id}" data-date="${d}"><span>${g.proof || 'Did it today'}</span></button></div>`;
+PAGES.identity = () => {
+  const L = idents(), away = all('identity').filter(g => g.archived).sort(ord), rs = all('reset').sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.updatedAt - a.updatedAt);
+  return h`${head('Identity', L.length ? '' : 'Who you are becoming, one small action at a time', L.length && L.length < MAXID ? h`<button type="button" class="btn sm" data-a="sheet" data-v="ident">${ic('plus')}Add</button>` : '')}
+  ${cfg().line ? h`<p class="mline">${cfg().line}</p>` : ''}
+  ${L.length ? h`<div class="idents">${L.map(g => { const c = countOf(g), n = votesOf(g.id).length, sub = [g.target ? c + ' of ' + g.target : '', dueText(g)].filter(Boolean).join(', '); return h`<section class="ident" aria-labelledby="w-${g.id}"><div class="idh"><h2 id="w-${g.id}">I am ${g.who}</h2><button type="button" class="link" data-a="sheet" data-v="ident" data-id="${g.id}" aria-label="Edit: I am ${g.who}">Edit</button></div>
+    ${voteRow(g, today)}${g.when && g.then ? h`<p class="soft">When ${g.when}, I will ${g.then}.</p>` : ''}
+    <div class="seven" role="group" aria-label="Last 7 days">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = C.add(today, -i), on = voted(g.id, d); return h`<button type="button" class="${on ? 'on' : ''}" role="checkbox" aria-checked="${on ? 'true' : 'false'}" aria-label="${dayName(d, 1)}" data-a="vote" data-id="${g.id}" data-date="${d}" data-k="7"><i>${ic('check')}</i><span>${i ? fmt(d, { weekday: 'short' }) : 'Today'}</span></button>`; })}</div>
+    ${g.goal || g.target ? h`<div class="proof"><p><b>${g.goal || 'My number'}</b>${sub ? h`<span class="soft">${sub}</span>` : ''}</p>${g.target ? h`<div class="cnt">${bar(c / g.target * 100)}<button type="button" class="btn sm" data-a="bump" data-id="${g.id}" data-v="-1" aria-label="Take one off" ${c ? '' : h`disabled`}>−1</button><button type="button" class="btn sm" data-a="bump" data-id="${g.id}" data-v="1" aria-label="Add one">+1</button></div>` : ''}</div>` : ''}
+    <p class="soft note">${n ? 'Checked ' + plural(n, 'day') + ' so far.' : 'Your first check starts it.'}</p></section>`; })}</div>`
+    : blank('Finish the sentence “I am…”, pick a goal that would prove it, and one small thing you can do every day. Start with one. You can have up to three.', h`<button type="button" class="btn go" data-a="sheet" data-v="ident">Write my first one</button>`)}
+  <section class="hard"><h2>Hard day?</h2><p class="soft">Write down what happened and pick one small step.</p><button type="button" class="btn" data-a="sheet" data-v="reset">Reset</button>
+  ${rs.length ? h`<details><summary>Earlier resets, ${rs.length}</summary>${rs.slice(0, 40).map(r => h`<div class="wday"><h3>${dayName(r.date)}</h3>${r.what ? h`<p class="pre">${r.what}</p>` : ''}${r.teach ? h`<p>Teaching me: ${r.teach}</p>` : ''}${r.step ? h`<p>Step: ${r.step}${r.taskId && get(r.taskId) && get(r.taskId).done ? ', done' : ''}</p>` : ''}<button type="button" class="link" data-a="del" data-id="${r.id}" aria-label="Delete the reset from ${dayName(r.date)}">Delete</button></div>`)}</details>` : ''}</section>
+  ${away.length ? h`<section><h2>Put away</h2><ul class="log">${away.map(g => h`<li><button type="button" data-a="sheet" data-v="ident" data-id="${g.id}"><span>I am ${g.who}<small>${[g.target ? countOf(g) + ' of ' + g.target : '', 'checked ' + plural(votesOf(g.id).length, 'day')].filter(Boolean).join(', ')}</small></span>${ic('right')}</button></li>`)}</ul></section>` : ''}`;
 };
 
 /* ----- focus ----- */
@@ -335,10 +372,11 @@ const jText = d => { const a = all('journal').filter(j => j.date === d && j.text
 PAGES.journal = r => {
   const d = C.isDate(r[1]) && r[1] <= today ? r[1] : today, P = cfg().prompts, cur = jText(d);
   return h`${d !== today ? h`<a class="back" href="#journal">${ic('left')}Journal</a>` : ''}${head(d === today ? 'Journal' : dayName(d), fmt(d, { weekday: 'long', month: 'long', day: 'numeric' }))}
-  <div class="cols"><div class="col"><section class="entry">${P.map((q, i) => { const e = get('journal:' + d + ':' + i); return h`<label><span>${e && e.text && e.q ? e.q : q}</span><textarea rows="2" data-auto="journal" data-date="${d}" data-p="${i}">${e ? e.text : ''}</textarea></label>`; })}<p class="soft note" id="saved">Saves as you type.</p></section>
+  <div class="cols"><div class="col"><section class="entry">${P.map((q, i) => { const e = get('journal:' + d + ':' + i); return h`<label><span>${e && e.text && e.q ? e.q : q}</span><textarea rows="2" data-auto="journal" data-date="${d}" data-p="${i}">${e ? e.text : ''}</textarea></label>`; })}${firstField(d)}<p class="soft note" id="saved">Saves as you type.</p></section>
   ${cur.b.length ? h`<section><h2>Added during the day</h2><ul class="lines">${cur.b.map(x => h`<li><span>${x.text}</span><button type="button" class="ib" data-a="jdrop" data-id="${x.id}" aria-label="Delete this line">${ic('close')}</button></li>`)}</ul></section>` : ''}</div>
   <div class="col"><section><h2>Past days</h2><input type="search" id="jq" placeholder="Search your journal" aria-label="Search your journal" value="${ui.q}"><div id="jlist">${jList()}</div></section></div></div>`;
 };
+const firstField = d => { const n = C.add(d, 1); return n < today ? '' : h`<label><span>${n === today ? 'Today’s first move' : 'Tomorrow’s first move'}</span><input type="text" maxlength="300" autocomplete="off" data-auto="first" data-date="${n}" value="${firstMove(n)}" placeholder="Suggested as ${n === today ? 'today’s' : 'tomorrow’s'} one thing"></label>`; };
 function jList() {
   const q = ui.q.trim().toLowerCase(), days = [...new Set([...all('journal').filter(j => j.text), ...all('jline')].map(j => j.date))].sort().reverse().filter(d => d !== today || q);
   const hit = days.map(d => { const t = jText(d); return { d, s: [...t.a.map(x => ({ q: x.q, t: x.text })), ...t.b.map(x => ({ t: x.text }))] }; }).filter(x => !q || x.s.some(s => (s.t + ' ' + (s.q || '')).toLowerCase().includes(q)) || dayName(x.d, 1).toLowerCase().includes(q));
@@ -353,7 +391,7 @@ function weekStats(mon) {
   const planned = T0.filter(t => (t.slot && t.date && inW(t.date)) || (t.moves || []).some(m => inW(m.from))), done = T0.filter(t => t.done && t.doneAt && inW(C.ymd(new Date(t.doneAt))));
   const doneP = planned.filter(t => t.done && t.date && inW(t.date)).length, foc = all('focus').filter(f => inW(f.date)).reduce((n, f) => n + f.minutes, 0), tr = new Set(all('lift').filter(l => inW(l.date)).map(l => l.date)).size;
   let rq = 0, rd = 0; for (let i = 0; i < 7; i++) { const d = C.add(mon, i); if (d > today) break; const rs = ritualsOn(d); rq += rs.length; rd += rs.filter(r => get('tick:' + d + ':' + r.id)).length; }
-  return { planned: planned.length, doneP, done, moved, foc, tr, rq, rd, jr: new Set([...all('journal').filter(j => j.text), ...all('jline')].filter(j => inW(j.date)).map(j => j.date)).size };
+  return { planned: planned.length, doneP, done, moved, foc, tr, rq, rd, iv: all('vote').filter(v => inW(v.date) && get(v.identityId)).length, jr: new Set([...all('journal').filter(j => j.text), ...all('jline')].filter(j => inW(j.date)).map(j => j.date)).size };
 }
 PAGES.review = r => {
   if (r[1] === 'trends') {
@@ -364,7 +402,7 @@ PAGES.review = r => {
   const mon = C.isDate(r[1]) ? C.monday(r[1]) : C.dow(today) === 1 && !(get('review:' + C.add(today, -7)) || {}).closed && weekStats(C.add(today, -7)).done.length ? C.add(today, -7) : C.monday(today);
   const s = weekStats(mon), next = C.add(mon, 7), rv = get('review:' + mon) || {}, line = (n, l, x) => h`<li><b>${n}</b><span>${l}</span>${x ? h`<small>${x}</small>` : ''}</li>`;
   return h`${head('Review')}${seg([['review', 'Week'], ['review/trends', 'Last 8 weeks']], 'review', 'Review')}${pager(fmt(mon, { month: 'short', day: 'numeric' }) + ' to ' + fmt(C.add(mon, 6), { month: 'short', day: 'numeric' }), 'review/' + C.add(mon, -7), 'review/' + next, mon !== C.monday(today) && 'review/' + C.monday(today))}
-  <div class="cols"><div class="col"><ul class="facts">${line(s.planned ? s.doneP + ' of ' + s.planned : s.done.length, s.planned ? 'priorities done' : 'things done', s.moved ? s.moved + ' moved to another day' : '')}${line(hm(s.foc), 'focused')}${line(s.tr, s.tr === 1 ? 'training day' : 'training days')}${s.rq ? line(s.rd + ' of ' + s.rq, 'rituals checked') : ''}${line(s.jr, s.jr === 1 ? 'journal day' : 'journal days')}</ul>
+  <div class="cols"><div class="col"><ul class="facts">${line(s.planned ? s.doneP + ' of ' + s.planned : s.done.length, s.planned ? 'priorities done' : 'things done', s.moved ? s.moved + ' moved to another day' : '')}${line(hm(s.foc), 'focused')}${s.iv ? line(s.iv, s.iv === 1 ? 'identity check' : 'identity checks') : ''}${line(s.tr, s.tr === 1 ? 'training day' : 'training days')}${s.rq ? line(s.rd + ' of ' + s.rq, 'rituals checked') : ''}${line(s.jr, s.jr === 1 ? 'journal day' : 'journal days')}</ul>
   ${s.done.length ? h`<section><h2>What got done</h2><ul class="donelist">${s.done.sort((a, b) => a.doneAt - b.doneAt).map(t => h`<li>${ic('check')}<span>${t.title}</span></li>`)}</ul></section>` : ''}</div>
   <div class="col"><section class="entry"><label><span>Wins worth remembering</span><textarea rows="3" data-auto="wins" data-date="${mon}">${rv.wins}</textarea></label></section>
   <section class="entry"><h2>Three for the week of ${fmt(next, { month: 'short', day: 'numeric' })}</h2>${[0, 1, 2].map(i => { const t = get('task:week:' + next + ':' + i); return h`<input type="text" data-auto="next" data-date="${next}" data-p="${i}" value="${t ? t.title : ''}" aria-label="Week priority ${i + 1}" placeholder="${['The one that matters most', 'Second', 'Third'][i]}">`; })}<p class="soft note">These wait in Plan and show up when you pick each day’s priorities.</p></section>
@@ -378,6 +416,7 @@ PAGES.settings = r => {
   <section><h2>Day types</h2><ul class="log">${TYPES.map(t => { const d = typeInfo(t); return h`<li><button type="button" data-a="sheet" data-v="dt" data-id="${t}"><span>${d.name}<small>${d.n + (d.n === 1 ? ' priority' : ' priorities')}, ${d.focus ? d.focus + ' min focus' : 'no focus target'}, clients ${d.who ? 'shown' : 'hidden'}</small></span>${ic('right')}</button></li>`; })}</ul></section>
   <section><h2>Usual week</h2><div class="weekset">${[1, 2, 3, 4, 5, 6, 0].map(i => h`<label><span>${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]}</span><select data-ch="week" data-id="${i}">${TYPES.map(t => h`<option value="${t}" ${c.week[i] === t ? h`selected` : ''}>${TYPE[t].name}</option>`)}</select></label>`)}</div></section>
   <section><h2>Rituals</h2>${rit.length ? h`<ul class="log">${rit.map(x => h`<li><button type="button" data-a="sheet" data-v="ritual" data-id="${x.id}"><span>${x.name}<small>${!x.types || !x.types.length || x.types.length === 4 ? 'Every day type' : x.types.filter(t => TYPE[t]).map(t => TYPE[t].name).join(', ')}</small></span>${ic('right')}</button></li>`)}</ul>` : h`<p class="soft">Small things you want to do most days. They show as checks on Today.</p>`}<button type="button" class="btn sm" data-a="sheet" data-v="ritual">${ic('plus')}Add a ritual</button></section>
+  <section><h2>Morning line</h2><p class="soft">Optional. Words you want to read when you start the day.</p><div class="entry"><textarea rows="2" data-ch="line" maxlength="500" aria-label="Morning line">${c.line}</textarea></div></section>
   <section><h2>Journal questions</h2><div class="entry">${c.prompts.map((p, i) => h`<input type="text" data-ch="prompt" data-id="${i}" value="${p}" aria-label="Question ${i + 1}" maxlength="80">`)}</div></section>
   <section><h2>Weights</h2><div class="lens two">${['lb', 'kg'].map(u => h`<button type="button" class="${c.units === u ? 'on' : ''}" aria-pressed="${c.units === u ? 'true' : 'false'}" data-a="units" data-v="${u}">${u}</button>`)}</div></section></div>
   <div class="col">
@@ -387,7 +426,7 @@ PAGES.settings = r => {
   <section id="sync"><h2>Sync between your devices</h2><p class="soft">Off until you turn it on. Uses its own private code, separate from Second Brain. If a code holds anything that is not a Day Sheet, sync stops and nothing is written.</p>${Sync.msg ? h`<p class="msg" role="status">${Sync.msg}</p>` : ''}
   ${y && y.on ? h`<p>${Sync.status()}</p><div class="acts"><button type="button" class="btn sm" data-a="syncnow">Sync now</button><button type="button" class="btn sm" data-a="showcode">${ui.code ? 'Hide code' : 'Show my code'}</button><button type="button" class="btn sm" data-a="syncoff">Turn off</button></div>${ui.code ? h`<p class="code" tabindex="0">${y.code}</p><div class="acts"><button type="button" class="btn sm" data-a="copycode">Copy code</button></div><p class="soft note">Enter this on your other device. Anyone with it can read your Day Sheet.</p>` : ''}`
     : h`<form class="fields" data-f="sync"><label>Sync address<input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${y ? y.url : ''}"></label><label>Code from your other device<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave empty on your first device"></label><button class="btn">Turn on sync</button></form>`}</section>
-  <section><h2>Backup</h2><p class="soft">${meta.lastBackup ? 'Last exported ' + inl(C.ymd(new Date(meta.lastBackup))) + '.' : 'Not exported yet.'} The file is not locked, so keep it somewhere private.</p><div class="acts"><button type="button" class="btn sm" data-a="export">Export backup</button><button type="button" class="btn sm" data-a="import">Import backup</button></div></section>
+  <section><h2>Backup</h2><p class="soft">${meta.lastBackup ? 'Last exported ' + inl(C.ymd(new Date(meta.lastBackup))) + '.' : 'Not exported yet.'} The file is not locked, so keep it somewhere private.</p><div class="acts"><button type="button" class="btn sm" data-a="export">Export backup</button><button type="button" class="btn sm" data-a="import">Import backup</button></div>${legacy() ? h`<p class="soft">${meta.idImport === 'done' ? 'Your Identity page was brought in. Its own copy is untouched.' : 'The older Identity page has entries on this device.'}</p><button type="button" class="btn sm" data-a="legacy">${meta.idImport === 'done' ? 'Check it again' : 'Bring them in'}</button>` : ''}</section>
   <section><h2>Storage</h2><ul class="plain soft"><li>${plural(n, 'item')} on this device</li><li>${DB.bad ? 'Using backup storage. Export a backup, then restart the app.' : 'Saved in this device’s database'}</li><li>${meta.persisted ? 'Protected from automatic clean-up' : 'The browser may clear it if space runs out. Export a backup now and then.'}</li><li>${navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready to open offline' : 'Not ready offline yet'}</li><li>Version ${VERSION}</li></ul></section></div></div>`;
 };
 
@@ -395,17 +434,32 @@ PAGES.settings = r => {
 let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
-SH.more = () => ['More', h`<nav class="moregrid" aria-label="More pages">${[['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus'], ['goals', 'Goals'], ['journal', 'Journal'], ['review', 'Review'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
-SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>`];
+SH.more = () => ['More', h`<nav class="moregrid" aria-label="More pages">${[['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['journal', 'Journal'], ['review', 'Review'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
+SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
+const planFields = d => { const p = planOf(d); return h`${field('What could get in the way', h`<input type="text" data-auto="plan" data-p="block" data-date="${d}" value="${p.block}" maxlength="300" placeholder="Optional" autocomplete="off">`)}${field('If so, I will', h`<input type="text" data-auto="plan" data-p="then" data-date="${d}" value="${p.then}" maxlength="300" placeholder="Optional" autocomplete="off">`)}`; };
+SH.start = () => {
+  const one = oneOf(today), L = idents(), s = SH.pick({ id: 'one' })[2], f = firstMove(today), early = new Date().getHours() < 12;
+  return [early ? 'Start the day' : 'The one thing today', h`${cfg().line ? h`<p class="mline">${cfg().line}</p>` : ''}${L.length ? h`<ul class="iam">${L.map(g => h`<li>I am ${g.who}</li>`)}</ul>` : ''}<form class="fields" data-f="start">${one ? h`<div class="cur"><p><span class="soft">The one thing</span><b>${one.title}</b></p><button type="button" class="btn sm" data-a="sheet" data-v="pick" data-id="one">Change</button></div>` : field('The one thing', h`<input name="title" value="${f}" maxlength="300" required autocomplete="off" placeholder="Done by tonight">`)}${planFields(today)}<button class="btn go big">${one ? 'Save' : 'Set it'}</button></form>${one || !s.some(x => x.t !== f) ? '' : h`<h3>Or use one of these</h3><ul class="choose">${s.filter(x => x.t !== f).slice(0, 6).map(x => h`<li><button type="button" data-a="startpick" data-v="${x.t}"><span>${x.t}</span><small>${x.n}</small></button></li>`)}</ul>`}`];
+};
+SH.evening = a => { const d = C.isDate(a.date) ? a.date : today, P = cfg().prompts; return [d === today ? 'Close the day' : 'Close ' + fmt(d, { weekday: 'long' }), h`<div class="entry">${P.map((q, i) => { const e = get('journal:' + d + ':' + i); return h`<label><span>${e && e.text && e.q ? e.q : q}</span><textarea rows="2" data-auto="journal" data-date="${d}" data-p="${i}">${e ? e.text : ''}</textarea></label>`; })}${firstField(d)}</div><p class="soft note">Fill in what you want. It saves as you type and lives in your Journal.</p><button type="button" class="btn go big" data-a="closeday" data-date="${d}">Done</button>`]; };
+SH.votes = () => ['Identity', h`<div class="rows">${idents().map(g => h`<p class="soft who">I am ${g.who}</p>${voteRow(g, today)}`)}</div><a class="link" href="#identity" data-a="closesheet">Open Identity</a>`];
+SH.reset = () => ['Reset', h`<form class="fields" data-f="reset">${field('What happened?', h`<textarea name="what" rows="2" maxlength="2000"></textarea>`)}${field('What is it teaching me?', h`<textarea name="teach" rows="2" maxlength="2000" placeholder="Fine to leave blank for now"></textarea>`)}${field('One small step', h`<input name="step" required maxlength="300" autocomplete="off" placeholder="Small enough to do today">`)}<div class="acts"><button class="btn go">Save the step</button></div></form>`];
+SH.ident = a => {
+  const g = a.id ? get(a.id) : { who: '', auto: true, target: 0 }; if (!g) return null;
+  return [a.id ? 'Edit identity' : 'New identity', h`<form class="fields" data-f="ident" data-id="${a.id || ''}">${field('I am', h`<textarea name="who" rows="2" required maxlength="160" placeholder="someone who finishes what I start">${g.who}</textarea>`)}${field('One small thing I do each day', h`<input name="proof" required maxlength="80" value="${g.proof}" placeholder="Ten minutes on the project" autocomplete="off">`)}${field('A goal that would prove it', h`<input name="goal" maxlength="160" value="${g.goal}" placeholder="Optional" autocomplete="off">`)}<div class="three even">${field('Number', h`<input name="target" type="number" inputmode="numeric" min="0" max="999999" value="${g.target || ''}">`)}${field('So far', h`<input name="count" type="number" inputmode="numeric" min="0" max="999999" value="${a.id ? countOf(g) : ''}">`)}${field('By', h`<input name="by" type="date" value="${g.by}">`)}</div><label class="sw"><input type="checkbox" name="auto" ${g.auto ? h`checked` : ''}><span>Each daily check adds 1 to my number</span></label>${field('When', h`<input name="when" maxlength="160" value="${g.when}" placeholder="my last session ends" autocomplete="off">`)}${field('I will', h`<input name="then" maxlength="160" value="${g.then}" placeholder="do ten minutes before I leave" autocomplete="off">`)}<div class="acts"><button class="btn go">Save</button>${a.id ? g.archived ? idents().length < MAXID ? h`<button type="button" class="btn" data-a="unaway" data-id="${g.id}">Bring it back</button>` : '' : h`<button type="button" class="btn" data-a="away" data-id="${g.id}">Finished, put it away</button>` : ''}${a.id ? h`<button type="button" class="btn quiet" data-a="delident" data-id="${g.id}">Delete</button>` : ''}</div></form>`];
+};
+SH.legacy = a => { const o = a.data, n = o.ids.length, b = [n ? n + (n === 1 ? ' identity' : ' identities') : '', o.days.length ? plural(o.days.length, 'day') + ' of check-ins' : '', o.resets.length ? plural(o.resets.length, 'reset') : '', o.line ? 'your morning line' : ''].filter(Boolean); return ['Bring in your Identity page', h`<p>Found ${b.length > 1 ? b.slice(0, -1).join(', ') + ' and ' + b[b.length - 1] : b[0]}.</p><p class="soft">Main things become each day’s one thing. Wins and gratitude go into your Journal. Anything already here stays as it is, and the original is not changed or removed.</p><div class="acts"><button type="button" class="btn go" data-a="legacyin">Bring it in</button><button type="button" class="btn" data-a="legacyno">Not now</button></div>`]; };
 SH.pick = a => {
   const wk = C.monday(today), T0 = all('task').filter(t => !t.done && !(t.date === today && t.slot)), W = T0.filter(t => t.week === wk), G = all('goal').filter(g => !g.done && g.next && !all('task').some(t => t.goalId === g.id && t.date === today && t.title === g.next)), O = T0.filter(t => t.week !== wk && (!t.date || t.date <= today)).sort((x, y) => (y.updatedAt - x.updatedAt)).slice(0, 12), tops = a.id === 'one' ? topsOf(today).filter(t => !t.done) : [];
   const li = (t, n, act) => h`<li><button type="button" data-a="${act || 'choose'}" data-v="${a.id}" data-id="${t.id}"><span>${act ? t.next : t.title}</span>${n ? h`<small>${n}</small>` : ''}</button></li>`;
-  return [a.id === 'one' ? 'The one thing today' : 'Add a priority', h`<form class="inline" data-f="newtask" data-v="${a.id}"><input name="title" aria-label="Write it" placeholder="Write it" maxlength="300" autocomplete="off" enterkeyhint="done"><button class="btn go">Add</button></form>${tops.length ? h`<h3>From today’s list</h3><ul class="choose">${tops.map(t => li(t))}</ul>` : ''}${W.length ? h`<h3>This week’s three</h3><ul class="choose">${W.map(t => li(t))}</ul>` : ''}${G.length ? h`<h3>Next step on a goal</h3><ul class="choose">${G.map(g => li(g, g.title, 'choosegoal'))}</ul>` : ''}${O.length ? h`<h3>Open tasks</h3><ul class="choose">${O.map(t => li(t))}</ul>` : ''}`];
+  const sug = [...tops.map(t => ({ t: t.title, n: 'On today’s list' })), ...W.map(t => ({ t: t.title, n: 'This week’s three' })), ...G.map(g => ({ t: g.next, n: g.title })), ...O.map(t => ({ t: t.title, n: t.goalId && get(t.goalId) ? get(t.goalId).title : 'Open task' }))];
+  return [a.id === 'one' ? 'The one thing today' : 'Add a priority', h`<form class="inline" data-f="newtask" data-v="${a.id}"><input name="title" aria-label="Write it" placeholder="Write it" maxlength="300" autocomplete="off" enterkeyhint="done"><button class="btn go">Add</button></form>${tops.length ? h`<h3>From today’s list</h3><ul class="choose">${tops.map(t => li(t))}</ul>` : ''}${W.length ? h`<h3>This week’s three</h3><ul class="choose">${W.map(t => li(t))}</ul>` : ''}${G.length ? h`<h3>Next step on a goal</h3><ul class="choose">${G.map(g => li(g, g.title, 'choosegoal'))}</ul>` : ''}${O.length ? h`<h3>Open tasks</h3><ul class="choose">${O.map(t => li(t))}</ul>` : ''}`, sug];
 };
 SH.task = a => {
   const t = a.id ? get(a.id) : { title: '', date: a.date || '', slot: '' }; if (!t) return null; const G = all('goal').filter(g => !g.done || g.id === t.goalId).sort(ord), m = a.id ? all('focus').filter(f => f.taskId === t.id).reduce((n, f) => n + f.minutes, 0) : 0, l = t.date === today && t.slot === 'top' ? topsOf(today) : [], i = l.findIndex(x => x.id === t.id);
-  return [a.id ? 'Task' : 'New task', h`<form class="fields" data-f="task" data-id="${a.id || ''}">${field('What', h`<textarea name="title" rows="2" maxlength="300" required>${t.title}</textarea>`)}<div class="two">${field('Day', h`<input type="date" name="date" value="${t.date}">`)}${field('Goes under', h`<select name="slot"><option value="" ${!t.slot ? h`selected` : ''}>Tasks</option><option value="top" ${t.slot === 'top' ? h`selected` : ''}>Priorities</option><option value="one" ${t.slot === 'one' ? h`selected` : ''}>The one thing</option></select>`)}</div>${G.length ? field('Goal', h`<select name="goalId"><option value="">None</option>${G.map(g => h`<option value="${g.id}" ${g.id === t.goalId ? h`selected` : ''}>${g.title}</option>`)}</select>`) : ''}${m ? h`<p class="soft">${hm(m)} of focus logged.</p>` : ''}<div class="acts"><button class="btn go">Save</button>${a.id && !t.done && t.date && t.date <= today ? h`<button type="button" class="btn" data-a="tomorrow" data-id="${t.id}">Move to tomorrow</button>` : ''}${a.id && !t.done && t.date === today && t.slot !== 'one' ? h`<button type="button" class="btn" data-a="choose" data-v="one" data-id="${t.id}">Make it the one thing</button>` : ''}${l.length > 1 ? h`${i > 0 ? h`<button type="button" class="btn" data-a="shift" data-v="-1" data-id="${t.id}">Move up</button>` : ''}${i < l.length - 1 ? h`<button type="button" class="btn" data-a="shift" data-v="1" data-id="${t.id}">Move down</button>` : ''}` : ''}${a.id ? h`<button type="button" class="btn quiet" data-a="deltask" data-id="${t.id}">Delete</button>` : ''}</div></form>`];
+  const pl = a.id && t.slot === 'one' && C.isDate(t.date) ? planOf(t.date) : null;
+  return [a.id ? t.slot === 'one' ? 'The one thing' : 'Task' : 'New task', h`${pl && ifThen(pl) ? h`<p class="ifthen">${ifThen(pl)}</p>` : ''}<form class="fields" data-f="task" data-id="${a.id || ''}">${field('What', h`<textarea name="title" rows="2" maxlength="300" required>${t.title}</textarea>`)}<div class="two">${field('Day', h`<input type="date" name="date" value="${t.date}">`)}${field('Goes under', h`<select name="slot"><option value="" ${!t.slot ? h`selected` : ''}>Tasks</option><option value="top" ${t.slot === 'top' ? h`selected` : ''}>Priorities</option><option value="one" ${t.slot === 'one' ? h`selected` : ''}>One thing</option></select>`)}</div>${G.length ? field('Goal', h`<select name="goalId"><option value="">None</option>${G.map(g => h`<option value="${g.id}" ${g.id === t.goalId ? h`selected` : ''}>${g.title}</option>`)}</select>`) : ''}${pl ? planFields(t.date) : ''}${m ? h`<p class="soft">${hm(m)} of focus logged.</p>` : ''}<div class="acts"><button class="btn go">Save</button>${a.id && !t.done && t.date && t.date <= today ? h`<button type="button" class="btn" data-a="tomorrow" data-id="${t.id}">Move to tomorrow</button>` : ''}${a.id && !t.done && t.date === today && t.slot !== 'one' ? h`<button type="button" class="btn" data-a="choose" data-v="one" data-id="${t.id}">Make it the one thing</button>` : ''}${l.length > 1 ? h`${i > 0 ? h`<button type="button" class="btn" data-a="shift" data-v="-1" data-id="${t.id}">Move up</button>` : ''}${i < l.length - 1 ? h`<button type="button" class="btn" data-a="shift" data-v="1" data-id="${t.id}">Move down</button>` : ''}` : ''}${a.id ? h`<button type="button" class="btn quiet" data-a="deltask" data-id="${t.id}">Delete</button>` : ''}</div></form>`];
 };
 SH.event = a => {
   const e = a.id ? get(a.id) : { title: a.title || '', date: a.date || today, time: a.time || '', end: a.end || '', repeat: '' }; if (!e) return null;
@@ -439,12 +493,12 @@ function openSheet(name, args) {
   const r = SH[name](args || {}); if (!r) return; const was = dlg.open; if (!was) backTo = document.activeElement; sheet = { name, args: args || {} };
   dlg.innerHTML = val(h`<div class="sheetin"><header><h2 id="sheetTitle" tabindex="-1">${r[0]}</h2><button type="button" class="ib" data-a="closesheet" aria-label="Close">${ic('close')}</button></header>${r[1]}</div>`);
   if (!was) dlg.showModal(); dlg.scrollTop = 0;
-  const f = dlg.querySelector('form.inline input'), empty = ['pick', 'who'].includes(name) || (name === 'ex' && !ui.ex.name) || (!(args && args.id) && ['task', 'goal', 'ritual', 'flog'].includes(name)) || (name === 'event' && !(args && (args.id || args.title)));
+  const f = dlg.querySelector('form.inline input'), empty = ['pick', 'who'].includes(name) || (name === 'start' && !oneOf(today) && !firstMove(today)) || (name === 'ex' && !ui.ex.name) || (!(args && args.id) && ['task', 'goal', 'ritual', 'flog', 'ident', 'reset'].includes(name)) || (name === 'event' && !(args && (args.id || args.title)));
   (empty && (f || dlg.querySelector('input,textarea')) || $('#sheetTitle')).focus({ preventScroll: true });
 }
 function reSheet() { if (!sheet || !dlg.open) return; const s = sheet, y = dlg.scrollTop; const r = SH[s.name](s.args); if (!r) return closeSheet(); const k = keyOf(document.activeElement); openSheet(s.name, s.args); dlg.scrollTop = y; refocus(dlg, k); }
 function closeSheet() { if (dlg.open) dlg.close(); }
-dlg.addEventListener('close', () => { sheet = null; dlg.textContent = ''; if (backTo && backTo.isConnected && document.activeElement === document.body) backTo.focus({ preventScroll: true }); });
+dlg.addEventListener('close', () => { flush(); sheet = null; dlg.textContent = ''; if (backTo && backTo.isConnected && document.activeElement === document.body) backTo.focus({ preventScroll: true }); });
 let downOn = null; dlg.addEventListener('pointerdown', e => { downOn = e.target; }); dlg.addEventListener('click', e => { if (e.target === dlg && downOn === dlg) closeSheet(); });
 
 /* ================= painting ================= */
@@ -459,7 +513,7 @@ function paint() {
   document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
   if (kept.length) { const now = new Map(fields()); kept.forEach(([n, v]) => { if (now.has(n)) now.get(n).value = v; }); }
   document.querySelectorAll('#nav [data-nav]').forEach(a => { const on = a.dataset.nav === (p === 'goals' && !wide.matches ? 'plan' : p); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['inbox', 'focus', 'journal', 'review', 'settings'].includes(p));
+  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['inbox', 'focus', 'identity', 'journal', 'review', 'settings'].includes(p));
   document.querySelectorAll('.badge').forEach(b => b.remove()); if (n) [m, $('#nav [data-nav=inbox]')].forEach(x => { const b = document.createElement('i'); b.className = 'badge'; b.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n + ' to sort'); x.append(b); });
   $('#run').innerHTML = meta.timer ? val(h`<a href="#focus"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
   document.title = p === 'today' ? 'Day Sheet' : p[0].toUpperCase() + p.slice(1) + ' | Day Sheet';
@@ -489,6 +543,15 @@ const A = {
     paint(); reSheet();
   },
   tick(e) { const id = 'tick:' + today + ':' + e.dataset.id; if (get(id)) drop(id); else put({ id, kind: 'tick', date: today, ritualId: e.dataset.id }); paint(); },
+  vote(e) { toggleVote(e.dataset.id, e.dataset.date); paint(); reSheet(); },
+  bump(e) { const g = get(e.dataset.id), n = +e.dataset.v; if (g && (n > 0 || countOf(g) > 0)) bump(g.id, n); paint(); },
+  startpick(e) { const f = dlg.querySelector('form'); f.elements.title.value = e.dataset.v; f.requestSubmit(); }, closeday(e) { setMeta('closedDay', e.dataset.date); closeSheet(); paint(); toast('Day closed.'); },
+  away(e) { closeSheet(); undoable('Put away. Its checks are kept.', [e.dataset.id], () => edit(e.dataset.id, { archived: true })); },
+  unaway(e) { closeSheet(); if (idents().length < MAXID) edit(e.dataset.id, { archived: false }); paint(); },
+  delident(e) { const id = e.dataset.id, l = [...votesOf(id), ...all('bump').filter(b => b.identityId === id)].map(r => r.id); closeSheet(); undoable('Identity deleted', [id, ...l], () => write([id, ...l].map(x => ({ id: x, kind: recs.get(x).kind, deleted: true })))); },
+  legacy() { const d = legacy(); if (d) openSheet('legacy', { data: d }); else toast('Nothing to bring in.'); },
+  legacyno() { closeSheet(); setMeta('idImport', meta.idImport || 'skipped'); paint(); toast('It stays in Settings, under Backup.'); },
+  legacyin() { const d = sheet && sheet.args.data; closeSheet(); if (d) bringIn(d); },
   fullday() { ui.fullDay = !ui.fullDay; paint(); }, moretops() { ui.moreTops = true; paint(); },
   settype(e) { put({ id: 'day:' + e.dataset.date, kind: 'day', date: e.dataset.date, type: e.dataset.id }); ui.moreTops = false; closeSheet(); paint(); },
   carry(e) {
@@ -544,6 +607,21 @@ function move(t, to) { let slot = to ? t.slot : ''; if (to && slot === 'one' && 
 function reorder(id, by1) { const l = topsOf(today), i = l.findIndex(t => t.id === id), j = i + by1; if (i < 0 || j < 0 || j >= l.length) return; const ids = l.map(t => t.id); ids.splice(j, 0, ids.splice(i, 1)[0]); setOrder(ids); }
 function setOrder(ids) { const o = ids.map(id => get(id).order || 0).sort((a, b) => a - b); for (let i = 1; i < o.length; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + 1; const ch = ids.map((id, i) => ({ ...get(id), order: o[i] })).filter(t => t.order !== get(t.id).order); if (ch.length) write(ch); }
 
+/* bring in the older Identity page. Only fills gaps: nothing already here is overwritten */
+function bringIn(o) {
+  const { records, away } = C.identityRecords(o, today, MAXID - idents().length, PROMPTS), use = [];
+  records.forEach(r => {
+    if (get(r.id)) { if (r.kind === 'journal' && get(r.id).text && get(r.id).text !== r.text) { const id = 'jline:imp-' + r.date + '-' + r.p; if (!get(id)) use.push({ id, kind: 'jline', updatedAt: r.updatedAt, date: r.date, text: r.q + ': ' + r.text, at: C.toDate(r.date).getTime() }); else return; } if (r.kind !== 'journal' || !get(r.id).text) { if (r.kind === 'journal' || (r.kind === 'first' && !get(r.id).text) || (r.kind === 'plan' && !get(r.id).block && !get(r.id).then)) use.push(r); } return; }
+    if (r.kind === 'task' && r.slot === 'one') { const cur = oneOf(r.date); if (cur) { if (cur.title.trim().toLowerCase() === r.title.toLowerCase()) return; r = { ...r, slot: 'top' }; } }
+    use.push(r);
+  });
+  const line = o.line && !cfg().line, fresh = use.filter(r => !recs.has(r.id)), again = use.filter(r => recs.has(r.id)), ids = [...use.map(r => r.id), ...(line ? ['settings:main'] : [])];
+  const kept = away ? ' ' + away + ' put away, since three is the limit.' : '';
+  if (!ids.length) { setMeta('idImport', 'done'); paint(); return toast('Everything from it is already here.'); }
+  undoable('Brought in ' + plural(use.length, 'item') + '.' + kept, ids, () => { mergeIn(fresh.map(C.clean).filter(Boolean)); if (again.length) write(again); if (line) setCfg({ line: o.line }); setMeta('dirty', true); Sync.soon(); });
+  setMeta('idImport', 'done'); paint();
+}
+
 /* turn an inbox line into something */
 function fileAs(id, as) {
   const x = get(id); if (!x) return; const p = C.parse(x.text, today), title = (p.title || x.text) + (p.title && p.tag && p.tag.toLowerCase() !== 'client' ? ' (' + p.tag[0].toUpperCase() + p.tag.slice(1) + ')' : ''); $('#filed').hidden = true;
@@ -558,6 +636,22 @@ function fileAs(id, as) {
 function saveClientNote(id, w) { const x = get(id); if (!x) return closeSheet(); const p = C.parse(x.text, today), made = 'cnote:' + uid(), text = p.tag ? x.text.replace(/(^|\s)#[\p{L}][\p{L}\p{N}_'’-]*/u, ' ').replace(/\s+/g, ' ').trim() || x.text : x.text; closeSheet(); undoable('Note saved for ' + w.name, [id, made], () => { put({ id: made, kind: 'cnote', athId: w.id || '', name: w.name, text, date: today, at: Date.now() }); drop(id); }); }
 
 const F = {
+  start(d) {
+    const title = (d.get('title') || '').trim(); flush();
+    if (title && !oneOf(today)) { const k = title.toLowerCase(), t = openTasks().find(x => x.title.trim().toLowerCase() === k && (!x.date || x.date <= today)), g = all('goal').find(x => !x.done && (x.next || '').trim().toLowerCase() === k); if (t) toSlot(t, 'one'); else newTask(title, 'one', g ? { goalId: g.id } : {}); }
+    if (!get('plan:' + today)) put({ id: 'plan:' + today, kind: 'plan', date: today, block: '', then: '' });
+    closeSheet(); paint();
+  },
+  reset(d) {
+    const step = d.get('step').trim(); if (!step) return; const o = topsOf(today).reduce((m, t) => Math.min(m, t.order || 0), nextOrder()) - 1, t = add('task', { title: step, date: today, slot: 'top', done: false, order: o });
+    add('reset', { date: today, what: d.get('what').trim(), teach: d.get('teach').trim(), step, taskId: t.id }); closeSheet(); paint(); toast('Saved. Your step is first on today’s list.', page() === 'today' ? '' : 'See today', () => { location.hash = 'today'; });
+  },
+  ident(d, f) {
+    const s = k => String(d.get(k) || '').replace(/\s+/g, ' ').trim(), o = { who: stop(s('who').replace(/^i\s*(?:am|['’]m)\s+/i, '')), proof: s('proof'), goal: s('goal'), target: Math.max(0, Math.round(+d.get('target') || 0)), by: C.isDate(d.get('by')) ? d.get('by') : '', when: s('when').replace(/^when\s+/i, '').replace(/[.,]+$/, ''), then: stop(s('then').replace(/^i\s*(?:will|['’]ll)\s+/i, '')), auto: !!d.get('auto') }, n = Math.max(0, Math.round(+d.get('count') || 0)); if (!o.who || !o.proof) return;
+    if (f.dataset.id) { const g = get(f.dataset.id); if (!g) return closeSheet(); const c = countOf(g); edit(g.id, o); if (String(d.get('count')).trim() !== '' && n !== c) bump(g.id, n - c); }
+    else { if (idents().length >= MAXID) { closeSheet(); return toast('Three is the limit. Put one away first.'); } add('identity', { ...o, base: n, archived: false, order: Date.now() }); }
+    closeSheet(); paint();
+  },
   newtask(d, f) { const t = d.get('title').trim(); if (!t) return; newTask(t, f.dataset.v); closeSheet(); paint(); },
   task(d, f) {
     const t = f.dataset.id && get(f.dataset.id), title = d.get('title').replace(/\s+/g, ' ').trim(); if (!title) return; let date = d.get('date') || '', slot = d.get('slot'); if (slot && !date) date = today; const goalId = d.get('goalId') || '';
@@ -598,6 +692,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.ch === 'week') { const w = [...cfg().week]; w[+t.dataset.id] = t.value; setCfg({ week: w }); }
   if (t.dataset.ch === 'prompt') { const p = [...cfg().prompts]; p[+t.dataset.id] = t.value.trim() || PROMPTS[+t.dataset.id]; setCfg({ prompts: p }); }
+  if (t.dataset.ch === 'line') setCfg({ line: t.value.trim() });
   if (t.id === 'imp') readImport(t);
 });
 
@@ -613,10 +708,12 @@ const pend = new Map(); let pendT = 0;
 function autosave(el) {
   const { auto, date, p } = el.dataset, v = el.value;
   if (auto === 'journal') { const id = 'journal:' + date + ':' + p, o = get(id); if ((o ? o.text : '') === v) return; put({ id, kind: 'journal', date, p: +p, q: o && o.text ? o.q : cfg().prompts[+p], text: v }); }
+  if (auto === 'first') { const id = 'first:' + date, o = get(id), t = v.trim(); if ((o ? o.text : '') !== t) put({ id, kind: 'first', date, text: t }); }
+  if (auto === 'plan') { const o = planOf(date), t = v.trim(); if ((o[p] || '') !== t) put({ block: '', then: '', ...o, id: 'plan:' + date, kind: 'plan', date, [p]: t }); }
   if (auto === 'wins') { const o = get('review:' + date); if ((o && o.wins || '') === v) return; put({ kind: 'review', closed: false, ...o, id: 'review:' + date, week: date, wins: v }); }
   if (auto === 'next') { const id = 'task:week:' + date + ':' + p, o = get(id), t = v.trim(); if ((o ? o.title : '') === t) return; if (!t) drop(id); else put({ date: '', slot: '', done: false, order: nextOrder(), ...o, id, kind: 'task', week: date, title: t }); }
 }
-function flush() { clearTimeout(pendT); const l = [...pend.values()]; pend.clear(); l.forEach(autosave); if (l.length) { const s = $('#saved'); if (s) s.textContent = 'Saved.'; } }
+function flush() { clearTimeout(pendT); const l = [...pend.values()]; pend.clear(); l.forEach(autosave); if (l.length) { if (dlg.open) stale = true; const s = $('#saved'); if (s) s.textContent = 'Saved.'; } }
 document.addEventListener('input', e => { const t = e.target;
   if (t.tagName === 'TEXTAREA') grow(t);
   if (t.dataset.auto) { pend.set(keyOf(t), t); clearTimeout(pendT); pendT = setTimeout(flush, 400); }
@@ -656,6 +753,7 @@ async function saveFile(name, type, text) {
 async function readImport(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { return toast('That file could not be read as a backup.'); }
   if (d && (d.athletes || d.programs || d.sessions || (d.state && d.state.athletes))) return toast('That is a Second Brain file, not a Day Sheet backup. Nothing was changed.');
+  if (d && d.app !== 'daily') { const o = C.identityData(d); if (o) return openSheet('legacy', { data: o }); }
   if (!d || d.app !== 'daily' || !Array.isArray(d.records)) return toast('That is not a Day Sheet backup. Nothing was changed.');
   const m = new Map(); d.records.map(C.clean).filter(r => r && !r.deleted).forEach(r => m.set(r.id, C.pick(m.get(r.id), r))); ui.imp = [...m.values()]; if (!ui.imp.length) return toast('That backup is empty.');
   openSheet('import', { n: ui.imp.length, when: typeof d.exported === 'string' && C.isDate(d.exported.slice(0, 10)) ? shortDate(d.exported.slice(0, 10)) : '' });

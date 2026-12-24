@@ -5,7 +5,7 @@
    The parent folder's worker deletes every cache on this origin except its own when it activates.
    So each shell file is kept twice: in a versioned cache, and in IndexedDB. If the cache is gone the
    IndexedDB copy is served and the cache is rebuilt. This worker only ever deletes its own caches. */
-const VERSION = '2027.1.0';
+const VERSION = '2027.2.0';
 const PREFIX = 'daysheet-', CACHE = PREFIX + VERSION;
 const SHELL = ['index.html', 'app.css', 'core.js', 'app.js', 'manifest.json', 'display.woff', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-mask.png'];
 const CHECKED = ['index.html', 'app.css', 'core.js', 'app.js'];
