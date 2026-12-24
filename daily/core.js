@@ -1,0 +1,300 @@
+/* Day Sheet core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
+   No DOM in this file. daily-version: 2027.1.0 */
+(function (root) {
+'use strict';
+const C = {};
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- dates: plain local YYYY-MM-DD strings, noon-based maths so daylight saving never shifts a day ---------- */
+C.ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+C.isDate = s => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number), t = new Date(y, m - 1, d, 12);
+  return t.getMonth() === m - 1 && t.getDate() === d;
+};
+C.toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+C.today = now => C.ymd(now || new Date());
+C.add = (s, n) => { const [y, m, d] = s.split('-').map(Number); return C.ymd(new Date(y, m - 1, d + n, 12)); };
+C.dow = s => C.toDate(s).getDay();
+C.diff = (a, b) => { const u = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((u(b) - u(a)) / 864e5); };
+C.monday = s => C.add(s, -((C.dow(s) + 6) % 7));
+C.lastDay = (y, m) => new Date(y, m, 0, 12).getDate();
+C.addMonths = (s, n) => { const [y, m] = s.split('-').map(Number); return C.ymd(new Date(y, m - 1 + n, 1, 12)); };
+C.quarter = s => s.slice(0, 4) + '-Q' + (Math.floor((+s.slice(5, 7) - 1) / 3) + 1);
+C.isTime = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+C.mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+C.nowTime = d => { d = d || new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+C.clock = t => { if (!C.isTime(t)) return ''; const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + pad(m) + (h < 12 ? ' AM' : ' PM'); };
+
+/* ---------- light parsing of captured text ---------- */
+const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MO = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DAYW = '(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tues?|wed|thurs?|thu|fri)';
+C.parse = function (text, today) {
+  let s = ' ' + String(text || '').replace(/\s+/g, ' ').trim() + ' ';
+  const out = { title: '', date: '', time: '', end: '', tag: '' };
+  const take = (re, fn) => { const m = re.exec(s); if (!m) return false; if (fn(m) === false) return false; s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); return true; };
+  take(/\s#([\p{L}][\p{L}\p{N}_'’-]*)/u, m => { out.tag = m[1].replace(/[_-]+/g, ' ').trim(); });
+  const T = (h, m, ap) => {
+    h = +h; m = m ? +m : 0; if (h < 1 || h > 12 || m > 59) return '';
+    ap = (ap || '').trim().toLowerCase()[0];
+    if (ap === 'p') h = h % 12 + 12; else if (ap === 'a') h = h % 12;
+    else if (h < 7) h += 12;                      // 1 to 6 with no am/pm means afternoon
+    return pad(h) + ':' + pad(m);
+  };
+  // time, when am/pm or "at" makes it certain
+  const early = () =>
+    take(/\s(?:at |from )?(\d{1,2})(?::(\d\d))?(\s?(?:am|pm)|[ap])?\s?(?:-|–|to)\s?(\d{1,2})(?::(\d\d))?(\s?(?:am|pm)|[ap])(?=[\s,.!?])/i, m => {
+      const e = T(m[4], m[5], m[6]); let b = T(m[1], m[2], m[3] || m[6]);
+      if (!e || !b) return false; if (!m[3] && b > e) b = T(m[1], m[2], 'a');
+      out.time = b; out.end = e;
+    }) ||
+    take(/\s(?:at |by |@ ?)?(\d{1,2})(?::(\d\d))?(\s?(?:am|pm)|[ap])(?=[\s,.!?])/i, m => { const t = T(m[1], m[2], m[3]); if (!t) return false; out.time = t; }) ||
+    take(/\s(?:at |@ ?)(\d{1,2})(?::(\d\d))?(?=[\s,.!?])(?!\s(?:reps?|lbs?|kg|x|sets?|percent|%))/i, m => { const t = T(m[1], m[2]); if (!t) return false; out.time = t; }) ||
+    take(/\s(?:at )?(noon|midday)(?=[\s,.!?])/i, () => { out.time = '12:00'; });
+  early();
+  const upcoming = (idx, next) => {
+    let n = (idx - C.dow(today) + 7) % 7 || 7;
+    if (next) return C.add(C.add(C.monday(today), 7), (idx + 6) % 7);
+    return C.add(today, n);
+  };
+  let after = '';                                 // what a bare "friday 5" leaves behind
+  const bare = '(?:\\s(?:at )?(\\d{1,2})(?::(\\d\\d))?(?=\\s*$))?';
+  const setBare = (h, m) => { if (h && !out.time) after = T(h, m); };
+  const R = p => new RegExp('\\s(?:on |by |this )?' + p + bare + '(?=[\\s,.!?])', 'i');
+  take(R('(today|tonight|tomorrow|tmrw|tmw)'), m => { out.date = /^to(day|night)/i.test(m[1]) ? today : C.add(today, 1); setBare(m[2], m[3]); }) ||
+  take(R('in (\\d{1,2}) (days?|weeks?)'), m => { out.date = C.add(today, m[1] * (/^w/i.test(m[2]) ? 7 : 1)); setBare(m[3], m[4]); }) ||
+  take(R('(next )?' + DAYW), m => { out.date = upcoming(WD.findIndex(w => w.startsWith(m[2].toLowerCase().slice(0, 3))), !!m[1]); setBare(m[3], m[4]); }) ||
+  take(new RegExp('\\s(?:on |this )(sat|sun)' + bare + '(?=[\\s,.!?])', 'i'), m => { out.date = upcoming(/^sa/i.test(m[1]) ? 6 : 0); setBare(m[2], m[3]); }) ||
+  take(/\s(sat|sun)(?=\s*$)/i, m => { out.date = upcoming(/^sa/i.test(m[1]) ? 6 : 0); }) ||
+  take(R(MONTH + '\\.? (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?'), m => {
+    const mo = MO.indexOf(m[1].toLowerCase().slice(0, 3)) + 1, y = m[3] ? +m[3] : +today.slice(0, 4);
+    let d = y + '-' + pad(mo) + '-' + pad(m[2]); if (!C.isDate(d)) return false;
+    if (!m[3] && d < today) d = (y + 1) + d.slice(4); if (!C.isDate(d)) return false;
+    out.date = d; setBare(m[4], m[5]);
+  }) ||
+  take(/\s(?:on |by )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s*$|\s\d{1,2}:\d\d)/, m => {
+    const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : +today.slice(0, 4);
+    let d = y + '-' + pad(m[1]) + '-' + pad(m[2]); if (!C.isDate(d)) return false;
+    if (!m[3] && d < today) d = (y + 1) + d.slice(4); if (!C.isDate(d)) return false; out.date = d;
+  }) ||
+  take(R('(next week)'), m => { out.date = C.add(today, 7); setBare(m[2], m[3]); });
+  if (after) out.time = after;
+  if (!out.time) {
+    if (out.date) take(/\s(\d{1,2}):(\d\d)(?=[\s,.!?])/, m => { const t = T(m[1], m[2]); if (!t) return false; out.time = t; });
+    else take(/^\s(\d{1,2}):(\d\d)(?=\s)/, m => { const t = T(m[1], m[2]); if (!t) return false; out.time = t; });
+  }
+  out.title = s.replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim().replace(/^[,.\-–\s]+|[,\-–\s]+$/g, '').replace(/\s(?:at|on|by|from)$/i, '').trim();
+  if (out.title) out.title = out.title[0].toUpperCase() + out.title.slice(1);
+  return out;
+};
+
+/* ---------- repeating events ---------- */
+C.REPEATS = { '': 'Never', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week', biweekly: 'Every 2 weeks', monthly: 'Every month', yearly: 'Every year' };
+C.occurs = function (ev, date) {
+  if (!C.isDate(ev.date) || date < ev.date) return false;
+  if (!ev.repeat) return date === ev.date;
+  if (C.isDate(ev.until) && date > ev.until) return false;
+  if (Array.isArray(ev.skip) && ev.skip.includes(date)) return false;
+  const [y, m, d] = date.split('-').map(Number), n = C.diff(ev.date, date);
+  const sd = +ev.date.slice(8), sm = +ev.date.slice(5, 7), day = Math.min(sd, C.lastDay(y, m));
+  switch (ev.repeat) {
+    case 'daily': return true;
+    case 'weekdays': { const w = C.dow(date); return w > 0 && w < 6; }
+    case 'weekly': return n % 7 === 0;
+    case 'biweekly': return n % 14 === 0;
+    case 'monthly': return d === day;             // the 31st falls on the last day of short months
+    case 'yearly': return m === sm && d === day;
+    default: return false;
+  }
+};
+
+/* ---------- calendar file ---------- */
+C.ics = function (ev, now) {
+  const e = s => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const fold = line => {                          // 75 bytes a line, never splitting a character
+    const enc = new TextEncoder(); let out = '', n = 0;
+    for (const ch of line) { const b = enc.encode(ch).length; if (n + b > 73) { out += '\r\n '; n = 1; } out += ch; n += b; }
+    return out;
+  };
+  let first = ev.date; if (ev.repeat) for (let i = 0; i < 8 && !C.occurs({ ...ev, skip: [] }, first); i++) first = C.add(first, 1);
+  const dt = (d, t) => d.replace(/-/g, '') + (t ? 'T' + t.replace(':', '') + '00' : '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Day Sheet//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + String(ev.id).replace(/[^\w-]/g, '') + '@daysheet', 'DTSTAMP:' + (now || new Date()).toISOString().replace(/[-:]|\.\d+/g, '')];
+  if (C.isTime(ev.time)) {
+    let end = C.isTime(ev.end) ? ev.end : '', ed = first;
+    if (!end) { const m = C.mins(ev.time) + 60; end = pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+    if (end <= ev.time) ed = C.add(first, 1);
+    L.push('DTSTART:' + dt(first, ev.time), 'DTEND:' + dt(ed, end));
+  } else L.push('DTSTART;VALUE=DATE:' + dt(first), 'DTEND;VALUE=DATE:' + dt(C.add(first, 1)));
+  if (ev.repeat) {
+    const d = +first.slice(8), m = +first.slice(5, 7);
+    const last = top => { const a = []; for (let i = 28; i <= top; i++) a.push(i); return 'BYMONTHDAY=' + a.join(',') + ';BYSETPOS=-1'; };
+    let r = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2',
+      monthly: 'FREQ=MONTHLY' + (d > 28 ? ';' + last(d) : ''), yearly: 'FREQ=YEARLY' + (m === 2 && d === 29 ? ';BYMONTH=2;' + last(29) : '') }[ev.repeat];
+    if (C.isDate(ev.until)) r += ';UNTIL=' + dt(ev.until, C.isTime(ev.time) ? '23:59' : '');
+    L.push('RRULE:' + r);
+    (ev.skip || []).filter(C.isDate).forEach(s => L.push(C.isTime(ev.time) ? 'EXDATE:' + dt(s, ev.time) : 'EXDATE;VALUE=DATE:' + dt(s)));
+  }
+  L.push('SUMMARY:' + e(ev.title)); if (ev.notes) L.push('DESCRIPTION:' + e(ev.notes));
+  L.push('END:VEVENT', 'END:VCALENDAR');
+  return L.map(fold).join('\r\n') + '\r\n';
+};
+
+/* ---------- records: checking and merging ---------- */
+const S = 's', D = 'd', N = 'n', B = 'b', A = 'a';
+C.KINDS = {
+  task: { title: S, date: D, slot: S, order: N, done: B, doneAt: N, goalId: S, week: D, moves: A },
+  event: { title: S, date: D, time: S, end: S, repeat: S, until: D, notes: S, skip: A },
+  inbox: { text: S, at: N }, goal: { title: S, quarter: S, next: S, done: B, order: N },
+  day: { date: D, type: S }, daytype: { n: N, focus: N, who: B }, ritual: { name: S, types: A, order: N }, tick: { date: D, ritualId: S },
+  focus: { date: D, minutes: N, taskId: S, title: S, at: N }, lift: { date: D, name: S, mode: S, sets: A, dist: N, unit: S, secs: N, note: S, at: N },
+  journal: { date: D, p: N, q: S, text: S }, jline: { date: D, text: S, at: N }, cnote: { athId: S, name: S, text: S, date: D, at: N },
+  review: { week: D, wins: S, closed: B }, settings: { week: A, prompts: A, units: S }
+};
+const okType = (t, v) => t === S ? typeof v === 'string' : t === N ? typeof v === 'number' && isFinite(v) : t === B ? typeof v === 'boolean' : t === A ? Array.isArray(v) : v === '' || C.isDate(v);
+/* every record that comes from a file or the network passes through here */
+C.clean = function (r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  if (typeof r.id !== 'string' || !r.id || r.id.length > 200 || !Object.prototype.hasOwnProperty.call(C.KINDS, r.kind)) return null;
+  if (typeof r.updatedAt !== 'number' || !isFinite(r.updatedAt) || r.updatedAt < 0) return null;
+  if (r.deleted) return { id: r.id, kind: r.kind, updatedAt: r.updatedAt, deleted: true };
+  const o = {}, sc = C.KINDS[r.kind];
+  Object.keys(r).forEach(k => { if (k === '__proto__' || k === 'constructor') return; if (sc[k] && !okType(sc[k], r[k])) return; o[k] = r[k]; });
+  delete o.deleted;
+  if (sc.date && r.kind !== 'task' && !C.isDate(o.date)) return null;
+  if (r.kind === 'lift') o.sets = (o.sets || []).filter(x => x && typeof x === 'object').map(x => ({ reps: +x.reps || 0, weight: +x.weight || 0 }));
+  if (o.moves) o.moves = o.moves.filter(m => m && C.isDate(m.from)).map(m => ({ from: m.from, to: C.isDate(m.to) ? m.to : '' }));
+  ['types', 'week', 'prompts', 'skip'].forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].filter(x => typeof x === 'string'); });
+  if (r.kind === 'event' && !Object.prototype.hasOwnProperty.call(C.REPEATS, o.repeat || '')) o.repeat = '';
+  if (o.time && !C.isTime(o.time)) o.time = ''; if (o.end && !C.isTime(o.end)) o.end = '';
+  return o;
+};
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v) || 'null';
+/* the newer record wins; a tie has one fixed answer so every device lands on the same thing */
+C.pick = function (a, b) {
+  if (!a) return b; if (!b) return a;
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
+  if (!!a.deleted !== !!b.deleted) return a.deleted ? a : b;
+  const x = canon(a), y = canon(b); return x === y ? a : x > y ? a : b;
+};
+C.same = (a, b) => !!a && !!b && a.updatedAt === b.updatedAt && canon(a) === canon(b);
+
+/* ---------- sync safety ---------- */
+C.CODE = /^daily-[a-z2-9]{24}$/;
+C.newCode = function () {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', out = [];
+  while (out.length < 24) { const b = new Uint8Array(32); crypto.getRandomValues(b); for (const x of b) if (x < 248 && out.length < 24) out.push(abc[x % 31]); }
+  return 'daily-' + out.join('');
+};
+const COACH = ['athletes', 'programs', 'sessions', 'groups', 'dayPlan', 'schedule', 'filmAnalyses'];
+/* decides what a GET returned: ok | empty | coaching | foreign | moved | bad. Only ok and empty may ever be written to. */
+C.classify = function (d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { type: 'bad' };
+  if (d.moved === true) return { type: 'moved' };
+  if (d.error) return { type: 'bad' };
+  let st = 'state' in d ? d.state : d;
+  if (typeof st === 'string') { try { st = st ? JSON.parse(st) : null; } catch (e) { return { type: 'foreign' }; } }
+  if (st == null) st = {};
+  if (typeof st !== 'object' || Array.isArray(st)) return { type: 'foreign' };
+  if (st.moved === true) return { type: 'moved' };
+  if (COACH.some(k => k in st || k in d)) return { type: 'coaching', state: st };
+  if (!Object.keys(st).length) return { type: 'empty', records: [] };
+  if (st.app !== 'daily' || !st.records || typeof st.records !== 'object') return { type: 'foreign' };
+  return { type: 'ok', records: Object.values(st.records).map(C.clean).filter(Boolean) };
+};
+C.address = function (u) {
+  try { const x = new URL(String(u || '').trim()); if (x.protocol !== 'https:' || x.username || x.search || x.hash) return ''; return (x.origin + x.pathname).replace(/\/+$/, '').replace(/\/state$/, ''); } catch (e) { return ''; }
+};
+
+/* ---------- reading Second Brain (never writes) ---------- */
+const low = s => String(s || '').trim().toLowerCase();
+const full = a => ((a.first || '') + ' ' + (a.last || '')).trim();
+const txt = (v, n) => v == null || typeof v === 'object' ? '' : String(v).slice(0, n || 200);
+C.matchAthlete = function (list, name) {
+  const p = low(name).replace(/[.,]/g, '').split(/\s+/).filter(Boolean); if (!p.length) return null;
+  const l = p.slice(1).join(' ');
+  const hits = list.filter(a => low(a.first) === p[0] && (!l || low(a.last).replace(/\./g, '').startsWith(l)));
+  if (hits.length === 1) return hits[0];
+  if (!l) { const ex = hits.filter(a => !low(a.last)); if (ex.length === 1) return ex[0]; }
+  return null;
+};
+/* bookings are stored as "2:45" with no am/pm; read the day in order to work it out */
+C.slotTimes = function (list) {
+  const raw = list.map(t => { const m = /^(\d{1,2})(?::(\d\d))?\s*([ap])?/i.exec(String(t || '').trim()); return m && +m[1] < 24 && +(m[2] || 0) < 60 ? { h: +m[1], m: +(m[2] || 0), ap: (m[3] || '').toLowerCase() } : null; });
+  let wrap = -1, prev = -1;
+  raw.forEach((x, i) => { if (!x || x.h > 12 || x.ap) return; const v = (x.h % 12) * 60 + x.m; if (prev > v && wrap < 0) wrap = i; prev = v; });
+  const am = wrap > 0 && raw.slice(0, wrap).some(x => x && x.h >= 7 && x.h <= 11);
+  const starts = raw.find(x => x && !x.ap && x.h <= 12), pm = starts && (starts.h % 12) < 7;
+  return raw.map((x, i) => {
+    if (!x) return ''; let h = x.h;
+    if (h <= 12) h = x.ap === 'a' ? h % 12 : x.ap === 'p' ? h % 12 + 12 : am ? (i < wrap ? h % 12 : h % 12 + 12) : pm ? h % 12 + 12 : (h % 12) < 7 ? h % 12 + 12 : h;
+    return pad(h) + ':' + pad(x.m);
+  });
+};
+/* the program day an athlete is on: same order of rules as Second Brain (picked day, flex weeks, weekday names, next unlogged) */
+C.nextDay = function (p, date) {
+  if (!p || !Array.isArray(p.weeks_data) || !p.weeks_data.length) return null;
+  const W = p.weeks_data, raw = Array.isArray(p.sessionLog) ? p.sessionLog.filter(Boolean) : [];
+  const q = p.weekFrom, pin = q && q.week && q.date && date >= q.date ? { week: +q.week, date: q.date, day: q.day || null } : null;
+  const days = w => Array.isArray(w && w.days) ? w.days : [];
+  let log = raw;
+  if (pin) {
+    if (pin.day && date === pin.date) { const w = W.find(x => +x.week === pin.week), d = days(w).find(x => x.day === pin.day); if (d) return { w, d, done: raw.some(e => e.date === date && +e.week === pin.week && e.day === pin.day) }; }
+    log = raw.filter(e => e.date && !(e.date < pin.date && +e.week >= pin.week));
+    if (pin.day && date > pin.date) { const w = W.find(x => +x.week === pin.week), k = days(w).findIndex(d => d.day === pin.day); days(w).slice(0, Math.max(0, k)).forEach(d => log.push({ date: pin.date, week: w.week, day: d.day })); }
+  }
+  const on = (w, d) => log.filter(x => String(x.week) === String(w.week) && x.day === d.day).map(x => x.date || '');
+  const start = Math.max(0, Math.min(W.length - 1, (p.currentWeek || 1) - 1));
+  const pick = (w, d) => ({ w, d, done: on(w, d).includes(date) });
+  if (p.flex) {
+    for (let i = start; i < W.length; i++) {
+      const w = W[i], ds = days(w); if (!ds.length) continue;
+      const all = ds.map(d => on(w, d)), t = all.findIndex(x => x.includes(date)); if (t >= 0) return pick(w, ds[t]);
+      const before = all.map(x => x.filter(y => y < date)); if (before.every(x => x.length)) continue;
+      const any = before.flat().filter(C.isDate).sort()[0]; if (any && C.monday(any) < C.monday(date)) continue;
+      return pick(w, ds[Math.max(0, before.findIndex(x => !x.length))]);
+    }
+    return null;
+  }
+  const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], key = d => low(d && d.day).slice(0, 3);
+  const w0 = days(W[start]);
+  if (w0.length && w0.every(d => names.includes(key(d)))) {
+    for (let i = start; i < W.length; i++) { const d = days(W[i]).find(x => key(x) === names[C.dow(date)]); if (!d) continue; const l = on(W[i], d); if (l.includes(date) || !l.length) return pick(W[i], d); }
+    return null;
+  }
+  for (let i = start; i < W.length; i++) for (const d of days(W[i])) { if (on(W[i], d).some(x => x < date)) continue; return pick(W[i], d); }
+  return null;
+};
+/* boil the whole coaching state down to the next 7 days: names, times, the program day, the last two notes */
+C.fromBrain = function (S, today) {
+  const ath = (Array.isArray(S.athletes) ? S.athletes : []).filter(a => a && a.id), byId = {}; ath.forEach(a => { byId[a.id] = a; });
+  const out = { days: {}, people: {} };
+  const need = (a, date) => {
+    if (out.people[a.id]) return;
+    const n = C.nextDay(S.programs && S.programs[a.id], date), sess = S.sessions && S.sessions[a.id];
+    const o = { id: String(a.id), name: txt(full(a)), sport: txt(a.sport, 40), next: null, notes: [] };
+    if (n) o.next = {
+      for: date, week: txt(n.w.week, 10), of: S.programs[a.id].weeks_data.length, day: txt(n.d.day, 40), done: n.done,
+      title: (Array.isArray(n.d.sessions) ? n.d.sessions : []).map(s => txt(s && s.type, 80)).filter(Boolean).join(' / '),
+      warmup: txt(((n.d.sessions || [])[0] || {}).warmup, 600),
+      rows: (Array.isArray(n.d.sessions) ? n.d.sessions : []).flatMap(s => Array.isArray(s && s.exercises) ? s.exercises : []).filter(e => e && !e.skip).slice(0, 40)
+        .map(e => ({ pair: txt(e.pair, 6), name: txt(e.name, 120), block: txt(e.block, 40), sets: txt(e.sets, 20), reps: txt(e.reps, 40), load: [txt(e.weight, 40), e.rpe ? 'RPE ' + txt(e.rpe, 10) : ''].filter(Boolean).join(', '), rest: txt(e.rest, 20) }))
+    };
+    if (Array.isArray(sess)) o.notes = sess.filter(x => x && x.notes && C.isDate(x.date)).sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 2).map(x => ({ date: x.date, text: txt(x.notes, 600) }));
+    out.people[a.id] = o;
+  };
+  for (let i = 0; i < 7; i++) {
+    const date = C.add(today, i), sc = S.schedule && S.schedule[date], pl = S.dayPlan && S.dayPlan[date];
+    const slots = sc && Array.isArray(sc.slots) ? sc.slots.filter(Boolean) : [], times = C.slotTimes(slots.map(s => s.t)), seen = new Set();
+    const day = { slots: slots.map((s, k) => ({ t: times[k], who: (Array.isArray(s.who) ? s.who : []).map(n => { const a = C.matchAthlete(ath, n); if (a) { seen.add(a.id); need(a, date); } return { id: a ? String(a.id) : '', name: a ? full(a) : txt(n, 80) }; }) })), also: [] };
+    ((pl && Array.isArray(pl.ids)) ? pl.ids : []).forEach(id => { const a = byId[id]; if (a && !seen.has(id)) { seen.add(id); need(a, date); day.also.push({ id: String(id), name: full(a) }); } });
+    if (day.slots.length || day.also.length) out.days[date] = day;
+  }
+  return out;
+};
+
+root.Core = C;
+})(typeof self !== 'undefined' ? self : globalThis);
+if (typeof module !== 'undefined') module.exports = globalThis.Core;
