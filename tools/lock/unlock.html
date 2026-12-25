@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0e1830">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Coach OS">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Second Brain</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#0e1830;color:#f6f8fd;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:380px}h1{font-size:28px;margin:0 0 6px}p{margin:0 0 18px;color:#b9c6e0}
+label{display:block;margin-bottom:6px}input{width:100%;min-height:50px;padding:12px;font:inherit;color:inherit;background:#17243f;border:1px solid #8a9dc4;border-radius:12px}
+button{width:100%;min-height:50px;margin-top:14px;font:inherit;font-weight:600;border:0;border-radius:12px;background:#ffd9a3;color:#18213a}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #ffd9a3;outline-offset:2px}#msg{margin-top:14px;min-height:24px;color:#ffc0aa}[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Second Brain</h1>
+<p id="wait">Opening.</p>
+<form id="f" hidden><p>This is locked. Enter your passphrase once and this device will remember it.</p>
+<input type="text" name="username" value="Second Brain" autocomplete="username" hidden>
+<label for="p">Passphrase</label><input id="p" type="password" autocomplete="current-password" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
+<button>Unlock</button></form>
+<div id="msg" role="alert"></div>
+</main>
+<script src="lock.js"></script>
+<script>
+(async()=>{
+  const $=i=>document.getElementById(i), say=t=>{$('msg').textContent=t;}, ask=t=>{$('wait').hidden=true;$('f').hidden=false;say(t||'');};
+  let m;
+  try{m=await (await fetch('locked.json',{cache:'no-cache'})).json();}catch(e){$('wait').textContent='Second Brain could not load. Check your connection and open it again.';return;}
+  const app=async key=>{const r=await fetch(m.files['index.html'].f);if(!r.ok)throw new Error('missing');return L.open(key,await r.arrayBuffer(),'index.html');}, L=SBLOCK;
+  /* the worker opens files from here on; if it cannot run, this page opens the app by itself */
+  const go=async key=>{
+    const html=await app(key);
+    let n=9;try{n=+sessionStorage.getItem('lock_try')||0;sessionStorage.setItem('lock_try',n+1);}catch(e){}
+    if(n<1&&'serviceWorker' in navigator)try{
+      const late=ms=>new Promise((_,no)=>setTimeout(()=>no(new Error('late')),ms));
+      const reg=await Promise.race([navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready),late(15000)]), w=reg.active;
+      if(w&&!navigator.serviceWorker.controller)await Promise.race([new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true})),new Promise(r=>setTimeout(r,3000))]);
+      if(navigator.serviceWorker.controller&&!reg.installing&&!reg.waiting){location.reload();return;}
+    }catch(e){}
+    try{sessionStorage.removeItem('lock_try');}catch(e){}
+    document.open();document.write(new TextDecoder().decode(html));document.close();
+  };
+  const held=await L.held(m.code);
+  if(held)try{await go(held);return;}catch(e){if(e.message==='missing'||e instanceof TypeError){$('wait').textContent='Second Brain could not load. Check your connection and open it again.';return;}}
+  ask();
+  $('f').onsubmit=async e=>{
+    e.preventDefault();const b=$('f').querySelector('button');b.disabled=true;say('Unlocking.');
+    let key;try{key=await L.unlock(m.code,$('p').value);}catch(x){say('That passphrase did not work. Check it and try again.');b.disabled=false;return;}
+    try{await L.keep(m.code,key);}catch(x){}
+    try{await go(key);}catch(x){say('Unlocked, but the app could not load. Check your connection and try again.');b.disabled=false;}
+  };
+})();
+</script>
+</body>
+</html>
