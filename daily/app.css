@@ -201,3 +201,4 @@ body.focusing[data-page=focus] #cap { display: flex; } body.focusing[data-page=f
   body[data-page=today] { background: var(--turf); } .skyhead { margin: calc(-1 * (env(safe-area-inset-top, 0px) + 26px)) calc(-1 * max(var(--gut), env(safe-area-inset-right, 0px))) -50px calc(-1 * var(--gut)); padding-top: calc(env(safe-area-inset-top, 0px) + 30px); padding-left: var(--gut); } .horizon { height: 140px; }
   body.focusing[data-page=focus] { --dock: 84px; } #sheet { border-radius: 24px; } .pots { grid-template-columns: 1fr 1fr; }
 }
+.timer legend { color: var(--chalk); }

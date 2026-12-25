@@ -23171,7 +23171,7 @@ M.make=async function(){
 };
 /* its own tap: iPhone only opens the share sheet straight from a tap */
 M.send=async function(){
-  const f=new File([M.sealed],'second-brain-move-'+today()+'.json',{type:'application/json'});
+  const f=new File([M.sealed],'coach-os-move-'+today()+'.json',{type:'application/json'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){
     try{await navigator.share({files:[f]});M.say('Sent. Check that you can see the file before you close this.','ok');return;}
     catch(e){if(e.name==='AbortError')return;}
