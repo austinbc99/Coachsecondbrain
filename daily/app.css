@@ -1,4 +1,4 @@
-/* Day Sheet. daily-version: 2027.4.0
+/* First Light. daily-version: 2027.5.0
    The sky over your day: the light and the sun follow the real clock, and the one thing that matters is the sunlit card. */
 @font-face { font-family: Sheet; src: url(display.woff) format('woff'); font-weight: 700; font-display: swap; }
 :root {
@@ -202,3 +202,9 @@ body.focusing[data-page=focus] #cap { display: flex; } body.focusing[data-page=f
   body.focusing[data-page=focus] { --dock: 84px; } #sheet { border-radius: 24px; } .pots { grid-template-columns: 1fr 1fr; }
 }
 .timer legend { color: var(--chalk); }
+/* SOAP: yesterday's scripture, action and prayer on Today */
+.clip3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.soapcard h3 { font: 600 14px/1.3 var(--text); color: var(--soft); margin-bottom: 2px; } .soapcard p { font-size: 17px; line-height: 1.4; }
+.sverse { border-left: 3px solid var(--tape); padding: 1px 0 1px 12px; margin: 4px 0 12px; } .sverse cite { display: block; font-style: normal; font-weight: 600; font-size: 15px; color: var(--tape); margin-top: 3px; }
+.sact { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } .sact > div { min-width: 0; } .sact.is-done p { color: var(--soft); text-decoration: line-through; } .spray { margin-bottom: 10px; }
+.soapgo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; text-decoration: none; font-weight: 600; font-size: 17px; } .soapgo small { display: block; font-weight: 400; font-size: 14px; color: var(--soft); } .soapgo .i { width: 18px; height: 18px; color: var(--soft); } .soapcard > * + .soapgo { border-top: 1px solid var(--line); margin-bottom: -8px; padding-top: 4px; } .soapcard > .soapgo:first-child { margin: -6px 0; }

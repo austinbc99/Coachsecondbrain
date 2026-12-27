@@ -1,5 +1,5 @@
-/* Day Sheet core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.4.0 */
+/* First Light core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
+   No DOM in this file. daily-version: 2027.5.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -120,7 +120,7 @@ C.ics = function (ev, now) {
   };
   let first = ev.date; if (ev.repeat) for (let i = 0; i < 8 && !C.occurs({ ...ev, skip: [] }, first); i++) first = C.add(first, 1);
   const dt = (d, t) => d.replace(/-/g, '') + (t ? 'T' + t.replace(':', '') + '00' : '');
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Day Sheet//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//First Light//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     'UID:' + String(ev.id).replace(/[^\w-]/g, '') + '@daysheet', 'DTSTAMP:' + (now || new Date()).toISOString().replace(/[-:]|\.\d+/g, '')];
   if (C.isTime(ev.time)) {
     let end = C.isTime(ev.end) ? ev.end : '', ed = first;
@@ -151,6 +151,7 @@ C.KINDS = {
   day: { date: D, type: S }, daytype: { n: N, focus: N, who: B }, ritual: { name: S, types: A, order: N }, tick: { date: D, ritualId: S },
   focus: { date: D, minutes: N, taskId: S, title: S, at: N }, lift: { date: D, name: S, mode: S, sets: A, dist: N, unit: S, secs: N, note: S, at: N },
   journal: { date: D, p: N, q: S, text: S }, jline: { date: D, text: S, at: N }, cnote: { athId: S, name: S, text: S, date: D, at: N },
+  soap: { date: D, ref: S, s: S, o: S, a: S, p: S, done: B },
   review: { week: D, wins: S, closed: B }, settings: { week: A, prompts: A, units: S, line: S },
   identity: { who: S, goal: S, target: N, by: D, proof: S, when: S, then: S, auto: B, archived: B, base: N, order: N },
   vote: { date: D, identityId: S, inc: N }, bump: { date: D, identityId: S, n: N },
