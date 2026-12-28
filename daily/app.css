@@ -1,4 +1,4 @@
-/* First Light. daily-version: 2027.7.0
+/* First Light. daily-version: 2027.8.0
    Home and Lock in are dark and quiet. Everything else is light, so it reads on a bright gym floor. He can change all of it. */
 @font-face { font-family: Hanken; src: url(hanken.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: News; src: url(newsreader.woff2) format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
@@ -268,3 +268,5 @@ body.editing #dock { display: none; } body.editing #view { padding-bottom: 110px
 body.editing:has(#toast:not([hidden])) #toast { bottom: calc(var(--sb) + 84px); }
 .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .sw1.cd { border-radius: 16px; padding: 10px; min-height: 64px; display: flex; align-items: flex-end; font-size: 13px; font-weight: 600; } .sw1.c-paper { background: #f1f3ef; color: #17201b; border: 1px solid #aab3ab; } .sw1.on { outline: 3px solid #1f5fae; outline-offset: 2px; } html[data-theme=dark] .sw1.on { outline-color: #8fc0ff; }
 .dots { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .ac { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--edge); } .ac.on { outline: 3px solid var(--chalk); outline-offset: 2px; } .ac0 { background: #14233f; } .ac1 { background: #12603c; } .ac2 { background: #a3182b; } .ac3 { background: #b4531a; } .ac4 { background: #6b2f7a; } .ac5 { background: #1f5fae; } .ac6 { background: #17201b; } .acpick { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } .acpick input { width: 52px; min-height: 44px; height: 44px; padding: 4px; }
+/* studio */
+.steps { margin: 12px 0; padding-left: 22px; display: grid; gap: 6px; } .steps li::marker { color: var(--tape); font-weight: 700; } body[data-page=studio] .card { display: flex; flex-direction: column; gap: 10px; } body[data-page=studio] .card h2 { margin: 0; } body[data-page=studio] textarea { width: 100%; }

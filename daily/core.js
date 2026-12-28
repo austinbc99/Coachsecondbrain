@@ -1,5 +1,5 @@
 /* First Light core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.7.0 */
+   No DOM in this file. daily-version: 2027.8.0 */
 (function (root) {
 'use strict';
 const C = {};

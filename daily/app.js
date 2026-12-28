@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.7.0 */
+/* First Light app. daily-version: 2027.8.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.7.0';
+const C = window.Core, VERSION = '2027.8.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -484,6 +484,22 @@ PAGES.agents = r => {
   <div class="col"><section><h2>The team</h2><ul class="log agteam">${TEAM.map(([id, n, w, hrs]) => { const b = f.beats[id], late = b && Date.now() - b.at > hrs * 36e5; return h`<li><span>${n}<small>${w}</small><small class="${late ? 'late' : ''}">${b ? (late ? 'Late. Last ran ' : 'Last ran ') + ago(b.at).replace('Yesterday', 'yesterday') + (b.note ? '. ' + b.note : '') : 'Has not run yet'}</small></span></li>`; })}</ul><p class="soft note">They read and suggest. They never change a program, message anyone or post.</p><button type="button" class="link" data-a="agoff">Disconnect on this device</button></section></div></div>`;
 };
 
+/* ----- studio: from an idea to a finished reel. Clips never pass through this app ----- */
+const EDITOR = 'https://claude.ai/artifact/8Wqdc4TfXVfEJ9fsBSHt1G';
+const stIdea = () => agFeed().items.find(x => x.agent === 'content' && x.parts.length) || null;
+const stPart = (x, n) => { const p = x && x.parts.find(y => y.h.toLowerCase() === n); return p ? p.text || p.list.join('\n') : ''; };
+const stBrief = () => { const x = stIdea(), mine = (LS.get('reel') || '').trim(), shots = stPart(x, 'film'), cap = stPart(x, 'caption'), on = stPart(x, 'on screen'); const use = !mine && x;
+  return ['Edit a reel from the clips I am attaching and send me back the finished MP4.', 'What it is: ' + (mine || (x ? x.title.replace(/^Post idea:\s*/i, '') : 'pick the strongest moments')) + '.', use && shots ? 'Shots I planned:\n' + shots : '', use && on ? 'Text on screen: ' + on : '',
+    'Format: 9:16, 1080 x 1920, 10 to 20 seconds. Keep the athlete in frame the whole time. Cut on the beat at about 120 BPM and leave the sound off so I can add a song in Instagram.', 'Look: my usual grade. Real blacks, true skin and turf color, not faded. Play at real speed unless a rep clearly needs slow motion.', 'Text: plain and short. No emoji, no hype. No athlete names, schools or commitments.', use && cap ? 'Caption to go with it:\n' + cap : 'Write a plain caption, how I would say it in person.', 'Check the frames yourself before you send it.'].filter(Boolean).join('\n\n'); };
+PAGES.studio = () => { const x = stIdea(), cap = stPart(x, 'caption'), shots = x && x.parts.find(p => p.h.toLowerCase() === 'film');
+  return h`${head('Studio', 'From an idea to a finished reel.')}<div class="cols"><div class="col">
+  <section class="card"><h2>${x ? x.title.replace(/^Post idea:\s*/i, '') : 'Next post idea'}</h2>${x ? h`<p class="soft">${agentName('content')}, ${ago(x.at)}</p>${x.lead ? h`<p>${x.lead}</p>` : ''}${shots && shots.list.length ? h`<h3>Film</h3><ul class="aglist">${shots.list.map(s => h`<li>${s}</li>`)}</ul>` : ''}${cap ? h`<h3>Caption</h3><p class="pre">${cap}</p><button type="button" class="btn sm" data-a="stcopy" data-v="caption">Copy caption</button>` : ''}`
+    : h`<p class="soft">${meta.ag ? 'The Content agent leaves one here on Mondays and Thursdays at 12:49 PM.' : 'Connect your agents and the Content agent leaves one here every Monday and Thursday.'}</p>${meta.ag ? '' : h`<a class="btn sm" href="#agents">Connect agents</a>`}`}</section></div>
+  <div class="col"><section class="card"><h2>Have Claude edit it</h2><label class="f"><span>What is this reel?</span><textarea id="reel" rows="2" maxlength="600" placeholder="${x ? 'Leave empty to use the idea' : 'Off-season speed day, sled starts'}">${LS.get('reel') || ''}</textarea></label>
+  <ol class="steps"><li>Copy the brief.</li><li>Start a new chat in Claude and paste it.</li><li>Attach 3 to 5 clips and send.</li></ol><div class="acts"><button type="button" class="btn go" data-a="stcopy" data-v="brief">Copy the brief</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude</a></div></section>
+  <section class="card"><h2>Edit it yourself</h2><p class="soft">FRAMECUT, your own editor. It cuts on the beat, follows the athlete and has your saved look.</p><a class="btn" href="${EDITOR}" target="_blank" rel="noopener noreferrer">Open FRAMECUT</a></section>
+  <p class="soft note">Get a parent’s okay before you post anyone under 18.</p></div></div>`; };
+
 /* ----- review ----- */
 function weekStats(mon) {
   const end = C.add(mon, 6), inW = d => d >= mon && d <= end, T0 = all('task');
@@ -567,7 +583,7 @@ const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
 /* ================= look: his own layout, names and colors. One record, so it syncs, backs up and can be undone ================= */
 const CARDS = { one: ['The one thing', 'navy', 'l'], top: ['Top priorities', 'paper', 'l'], rituals: ['Rituals', 'paper', 'l'], schedule: ['Your day', 'paper', 'r'], soap: ['SOAP', 'green', 'r'], agents: ['From your agents', 'paper', 'r'], money: ['Money', 'amber', 'r'] };
 const COLORS = [['paper', 'Paper'], ['navy', 'Sunrise'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['black', 'Black'], ['blue', 'Blue'], ['plum', 'Plum']];
-const TABS = { plan: 'Plan', training: 'Training', clients: 'Clients', agents: 'Agents', inbox: 'Inbox', focus: 'Focus', money: 'Money', goals: 'Goals', identity: 'Identity', soap: 'SOAP', journal: 'Journal', review: 'Review', settings: 'Settings' };
+const TABS = { plan: 'Plan', training: 'Training', clients: 'Clients', agents: 'Agents', studio: 'Studio', inbox: 'Inbox', focus: 'Focus', money: 'Money', goals: 'Goals', identity: 'Identity', soap: 'SOAP', journal: 'Journal', review: 'Review', settings: 'Settings' };
 const ACCENTS = [['#14233f', 'Navy'], ['#12603c', 'Green'], ['#a3182b', 'FitClub red'], ['#b4531a', 'Sunrise'], ['#6b2f7a', 'Plum'], ['#1f5fae', 'Blue'], ['#17201b', 'Black']];
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, line1 = (v, n) => typeof v === 'string' ? v.trim().slice(0, n || 40) : '';
 /* whatever is stored, what comes out is complete and safe to draw */
@@ -765,6 +781,7 @@ const A = {
   lkdoor(e) { const s = look(); setLook({ home: { ...s.home, [e.dataset.id]: { ...s.home[e.dataset.id], color: e.dataset.v } } }); paint(); reSheet(); }, lkflip() { const s = look(); setLook({ home: { ...s.home, flip: !s.home.flip } }); paint(); },
   lktab(e) { const s = look(), k = e.dataset.id; setLook({ tabs: s.tabs.includes(k) ? s.tabs.filter(x => x !== k) : [...s.tabs.slice(0, 2), k] }); paint(); reSheet(); },
   lkreset() { closeSheet(); undoable('Back to how it came', ['look:main'], () => drop('look:main')); },
+  async stcopy(e) { const b = e.dataset.v === 'brief'; try { await navigator.clipboard.writeText(b ? stBrief() : stPart(stIdea(), 'caption')); toast(b ? 'Brief copied. Paste it in Claude with your clips.' : 'Caption copied.'); } catch (x) { toast('Copying was blocked. Try again.'); } },
   agnow() { AG.run(true); }, agall() { ui.agAll = true; paint(); }, agback(e) { const o = agAsk(), q = o.asks[e.dataset.id]; if (q) AG.save({ seen: o.seen, asks: { ...o.asks, [q.id]: { id: q.id, at: q.at, gone: true } } }); paint(); },
   agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
   skip(e, ev) { ev.preventDefault(); view.focus(); },
@@ -1030,6 +1047,7 @@ function capture() {
   paint();
 }
 A.filedx = () => { $('#filed').hidden = true; };
+document.addEventListener('input', e => { if (e.target.id === 'reel') LS.set('reel', e.target.value); });
 cap.addEventListener('input', () => { LS.set('draft', cap.value); capHint(); });
 cap.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); capture(); } if (e.key === 'Escape') cap.blur(); });
 cap.addEventListener('focus', () => { document.body.classList.add('capping'); T.tick(); }); cap.addEventListener('blur', () => setTimeout(() => { document.body.classList.remove('capping'); T.tick(); }, 250));
