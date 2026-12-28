@@ -11,7 +11,7 @@ import { ask } from './gate.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'), OUT = path.join(ROOT, '_site');
 /* only what the apps load. Everything else in the repo (tools, docs, rollback copies) stays out. */
-export const PUBLISH = ['index.html', 'sw.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'glass-bg.jpg',
+export const PUBLISH = ['index.html', 'sw.js', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
   'programs.html', 'speed.html', 'identity.html', 'film', 'daily'];
 const MAIN = process.env.PRODUCTION_BRANCH || 'main';
 
