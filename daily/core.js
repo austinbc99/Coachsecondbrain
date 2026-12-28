@@ -1,5 +1,5 @@
 /* First Light core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.5.0 */
+   No DOM in this file. daily-version: 2027.6.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -279,6 +279,49 @@ C.classify = function (d) {
 C.address = function (u) {
   try { const x = new URL(String(u || '').trim()); if (x.protocol !== 'https:' || x.username || x.search || x.hash) return ''; return (x.origin + x.pathname).replace(/\/+$/, '').replace(/\/state$/, ''); } catch (e) { return ''; }
 };
+
+/* ---------- agents: the scheduled Claude tasks write one feed, this app writes one list of requests ----------
+   Two slots on the sync server, so the two sides never overwrite each other:
+   <code> is written only by the agents, <code>-ask only by this app. */
+C.AGENT = /^agents-[a-z2-9]{26}$/;
+C.agentLink = function (t) {
+  const m = /#agents\/([^\/\s]+)\/([^\/\s]+)/.exec(String(t || '').trim()); if (!m) return null;
+  let u = '', c = ''; try { u = C.address('https://' + decodeURIComponent(m[1])); c = decodeURIComponent(m[2]).toLowerCase(); } catch (e) { return null; }
+  return u && C.AGENT.test(c) ? { url: u, code: c } : null;
+};
+const agTxt = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : typeof v === 'number' && isFinite(v) ? String(v) : '';
+const time0 = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
+/* null when the reply is not an agents feed, so a bad reply never replaces the saved copy */
+C.agentFeed = function (d) {
+  const s = d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d.state : d;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null; if (!Object.keys(s).length) return { items: [], beats: {} };
+  if (s.app !== 'agents') return null;
+  const items = (Array.isArray(s.items) ? s.items : []).filter(x => x && typeof x === 'object' && agTxt(x.id, 80) && agTxt(x.title, 160) && time0(x.at)).map(x => ({
+    id: agTxt(x.id, 80), agent: agTxt(x.agent, 24), title: agTxt(x.title, 160), lead: agTxt(x.lead, 900), at: x.at, ask: agTxt(x.ask, 40),
+    parts: (Array.isArray(x.parts) ? x.parts : []).slice(0, 40).filter(p => p && typeof p === 'object').map(p => ({
+      h: agTxt(p.h, 160), text: agTxt(p.text, 4000), list: (Array.isArray(p.list) ? p.list : []).slice(0, 60).map(v => agTxt(v, 900)).filter(Boolean),
+      cols: (Array.isArray(p.cols) ? p.cols : []).slice(0, 8).map(v => agTxt(v, 40)), rows: (Array.isArray(p.rows) ? p.rows : []).slice(0, 60).filter(Array.isArray).map(r => r.slice(0, 8).map(v => agTxt(v, 240))),
+      links: (Array.isArray(p.links) ? p.links : []).slice(0, 12).filter(l => l && /^https:\/\/[^\s"'<>]+$/.test(l.url || '')).map(l => ({ url: l.url, t: agTxt(l.t, 160) || 'Open' })) }))
+  })).sort((a, b) => b.at - a.at).slice(0, 80);
+  const beats = {}, b = s.beats && typeof s.beats === 'object' ? s.beats : {};
+  Object.keys(b).slice(0, 20).forEach(k => { if (/^[a-z]{1,24}$/.test(k) && b[k] && time0(b[k].at)) beats[k] = { at: b[k].at, note: agTxt(b[k].note, 200) }; });
+  return { items, beats, brainAt: time0(s.brainAt) };
+};
+C.agentAsk = function (d) {
+  const s = d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d.state : d;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null; if (Object.keys(s).length && s.app !== 'agents-ask') return null;
+  const asks = {}, seen = {};
+  Object.values(s.asks || {}).forEach(a => { if (a && agTxt(a.id, 40) && time0(a.at)) asks[a.id] = a.gone ? { id: a.id, at: a.at, gone: true } : { id: a.id, at: a.at, text: agTxt(a.text, 2000) }; });
+  Object.keys(s.seen || {}).forEach(k => { if (time0(s.seen[k])) seen[k.slice(0, 80)] = s.seen[k]; });
+  return { asks, seen };
+};
+/* both devices' lists joined: nothing is lost, and taken back stays taken back */
+C.agentJoin = function (a, b, now) {
+  const o = { asks: {}, seen: {} }, old = now - 45 * 864e5;
+  [a, b].forEach(x => { if (!x) return; Object.values(x.asks).forEach(q => { if (q.at > old && !(o.asks[q.id] && o.asks[q.id].gone)) o.asks[q.id] = q; }); Object.keys(x.seen).forEach(k => { if (x.seen[k] > old) o.seen[k] = Math.max(o.seen[k] || 0, x.seen[k]); }); });
+  return o;
+};
+C.agentSame = (a, b) => !!a && !!b && canon(a.asks) === canon(b.asks) && canon(a.seen) === canon(b.seen);
 
 /* ---------- move file: locked with a passphrase, because it carries the sync code and the Second Brain link ---------- */
 C.ITER = 600000;

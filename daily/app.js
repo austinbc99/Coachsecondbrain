@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.5.0 */
+/* First Light app. daily-version: 2027.6.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.5.0';
+const C = window.Core, VERSION = '2027.6.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -215,7 +215,7 @@ const potSum = id => sum(all('potlog').filter(x => x.potId === id));
 /* ================= pages ================= */
 const route = () => { const p = (location.hash.slice(1) || 'today').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return ''; } }); return p; };
 const PAGES = {}; const page = () => PAGES[route()[0]] ? route()[0] : 'today';
-const ui = { fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
+const ui = { agAll: false, agOpen: null, agPick: '', fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
 const wide = matchMedia('(min-width:768px)');
 const head = (t, sub, right) => h`<header class="head"><div><h1>${t}</h1>${sub ? h`<p class="soft">${sub}</p>` : ''}</div>${right || ''}</header>`;
 const seg = (items, cur, label) => h`<div class="seg" role="group" aria-label="${label}">${items.map(([href, t]) => h`<a href="#${href}" class="${href === cur ? 'on' : ''}" ${href === cur ? h`aria-current="page"` : ''}>${t}</a>`)}</div>`;
@@ -259,6 +259,7 @@ PAGES.today = () => {
       : h`<button type="button" class="onet" data-a="sheet" data-v="start"><strong>${first || 'What is the one thing today?'}</strong><small>${first ? 'Your first move from last night. Tap to set it.' : 'Pick it or write it'}</small></button>`}
     <div class="tapefoot">${meta.timer ? h`<a class="btn ink sm" href="#focus"><span data-live="time">${T.face(meta.timer)}</span></a>` : h`<button type="button" class="btn ink sm" data-a="focusone" data-v="${fits()}">${ic('play')}Start ${fits()} min</button>`}<a href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
   </section>
+  ${wide.matches ? '' : agentsCard()}
   ${wide.matches ? '' : soapCard()}
   ${nudge()}
   <section aria-labelledby="h-top"><div class="sh"><h2 id="h-top">${word}</h2>${shown.length ? h`<span class="soft">${done} of ${shown.length} done</span>` : ''}</div>
@@ -272,7 +273,7 @@ PAGES.today = () => {
   <section aria-labelledby="h-day"><div class="sh"><h2 id="h-day">${wide.matches || ui.fullDay ? 'Schedule' : 'Next up'}</h2>${!wide.matches && items.length > Math.min(few, ahead.length) ? h`<button type="button" class="link" data-a="fullday">${ui.fullDay ? 'Show less' : 'Full day'}</button>` : h`<a class="link" href="#plan/week">Week</a>`}</div>
     ${cut.length ? h`<ul class="items">${cut.map((x, i) => [i === nowAt && (ui.fullDay || wide.matches) && i > 0 ? h`<li class="now" aria-label="Now"><span>${C.clock(C.nowTime())}</span></li>` : '', itemRow(x, today, ends(x) <= now ? 'over' : '')])}</ul>` : h`<p class="soft pad">${items.length ? 'Nothing left on the schedule.' : 'Nothing scheduled.'} <button type="button" class="link in" data-a="sheet" data-v="event" data-date="${today}">Add an event</button></p>`}
     ${also.length && (wide.matches || ui.fullDay || !cut.length) ? h`<button type="button" class="link" data-a="sheet" data-v="also" data-date="${today}">${plural(also.length, 'more client')} in, no time set</button>` : ''}
-  </section>${wide.matches ? soapCard() : rituals}</div></div></div>`;
+  </section>${wide.matches ? h`${agentsCard()}${soapCard()}` : rituals}</div></div></div>`;
 };
 
 PAGES.inbox = r => {
@@ -464,6 +465,35 @@ function sList() {
   return h`${hit.length ? hit.slice(0, n).map(x => h`<a class="past" href="#soap/${x.date}"><h3>${dayName(x.date)}${x.ref ? ', ' + x.ref : ''}</h3>${x.s || x.o ? h`<p class="clip">${x.s || x.o}</p>` : ''}${x.a ? h`<p class="clip">${x.done ? 'Did it: ' : 'Action: '}${x.a}</p>` : ''}</a>`) : h`<p class="soft">${q ? 'No entries match.' : 'Past days show up here.'}</p>`}${!q && hit.length > n ? h`<button type="button" class="btn sm" data-a="smore">Show older</button>` : ''}`;
 }
 
+/* ----- agents: what the scheduled Claude tasks found, and a place to ask them for something ----- */
+const TEAM = [['desk', 'Front Desk', 'Every hour, 6 AM to 10 PM', 11], ['brief', 'Morning Brief', 'Every day, 6:17 AM', 27], ['adjust', 'Program Adjuster', 'Every night, 9:12 PM', 27], ['week', 'Week Planner', 'Sundays, 4:47 PM', 171], ['content', 'Content', 'Mondays and Thursdays, 12:49 PM', 99], ['research', 'Research', 'Saturdays, 7:51 AM', 171]];
+const agentName = id => { const t = TEAM.find(x => x[0] === id); return t ? t[1] : 'Agent'; };
+const agFeed = () => meta.agFeed || { items: [], beats: {} }, agAsk = () => meta.agAsk || { asks: {}, seen: {} };
+const agNew = () => meta.ag ? agFeed().items.filter(x => !agAsk().seen[x.id] && Date.now() - x.at < 3 * 864e5) : [];
+const agWait = () => { const got = new Set(agFeed().items.map(x => x.ask).filter(Boolean)); return Object.values(agAsk().asks).filter(q => !q.gone && !got.has(q.id)).sort((a, b) => a.at - b.at); };
+/* Second Brain's cloud copy going quiet means the agents are working from old notes, so say so */
+const agStale = () => { const b = agFeed().brainAt; return b && Date.now() - b > 2 * 864e5 ? b : 0; };
+const agPart = p => h`${p.h ? h`<h4>${p.h}</h4>` : ''}${p.text ? h`<p class="pre">${p.text}</p>` : ''}${p.list.length ? h`<ul class="aglist">${p.list.map(x => h`<li>${x}</li>`)}</ul>` : ''}${p.rows.length ? h`<div class="agtable" tabindex="0" role="region" aria-label="${p.h || 'Table'}"><table>${p.cols.length ? h`<thead><tr>${p.cols.map(c => h`<th scope="col">${c}</th>`)}</tr></thead>` : ''}<tbody>${p.rows.map(r => h`<tr>${r.map(c => h`<td>${c}</td>`)}</tr>`)}</tbody></table></div>` : ''}${p.links.map(l => h`<a class="link" href="${l.url}" target="_blank" rel="noopener noreferrer">${l.t}</a>`)}`;
+function agentsCard() {
+  const n = agNew(), s = agStale(); if (!n.length && !(meta.ag && s)) return '';
+  return h`<section class="agcard" aria-labelledby="h-ag"><div class="sh"><h2 id="h-ag">From your agents</h2><a class="link" href="#agents">${n.length > 2 ? 'See all ' + n.length : 'Open'}</a></div>${n.slice(0, 2).map(x => h`<a class="agrow" href="#agents/${x.id}"><span>${x.title}<small>${agentName(x.agent)}, ${ago(x.at)}</small></span>${ic('right')}</a>`)}${s ? h`<p class="soft note">Second Brain last saved to the cloud ${ago(s)}. Open it on your iPad so the agents see your latest notes.</p>` : ''}</section>`;
+}
+PAGES.agents = r => {
+  if (!meta.ag) return h`${head('Agents', 'Claude tasks that run on a schedule and report here.')}${AG.msg ? h`<p class="msg" role="status">${AG.msg}</p>` : ''}<form class="fields" data-f="aglink"><label>Agents link<input id="agin" name="link" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here"></label><button class="btn go">Connect</button></form>`;
+  const f = agFeed(), L = f.items, wait = agWait(), pick = r[1] && L.some(x => x.id === r[1]) ? r[1] : '', s = agStale();
+  /* what is open stays open when the page redraws; a link from Today opens its own report */
+  if (!ui.agOpen && L.length) { ui.agOpen = new Set(!pick && L[0] && !agAsk().seen[L[0].id] ? [L[0].id] : []); } if (pick && ui.agPick !== pick) ui.agOpen = new Set([pick]); ui.agPick = pick; const open = x => !!ui.agOpen && ui.agOpen.has(x.id);
+  const day = x => C.ymd(new Date(x.at)), show = pick || ui.agAll ? L : L.slice(0, 12);
+  const card = x => h`<details class="agitem ${agAsk().seen[x.id] ? '' : 'is-new'}" data-ag="${x.id}" ${open(x) ? h`open` : ''}><summary><span>${x.title}<small>${agentName(x.agent)}, ${ago(x.at)}</small></span>${ic('down')}</summary><div class="agbody">${x.ask && agAsk().asks[x.ask] ? h`<p class="soft">You asked: ${agAsk().asks[x.ask].text}</p>` : ''}${x.lead ? h`<p class="aglead pre">${x.lead}</p>` : ''}${x.parts.map(agPart)}</div></details>`;
+  return h`${head('Agents', meta.agAt ? 'Checked ' + ago(meta.agAt) + '.' : 'Not checked yet.', h`<button type="button" class="btn sm" data-a="agnow">${AG.busy ? 'Checking' : 'Check now'}</button>`)}
+  ${AG.msg ? h`<p class="msg" role="status">${AG.msg}</p>` : ''}${s ? h`<p class="msg">Second Brain last saved to the cloud ${ago(s)}. Open it on your iPad so the agents see your latest notes.</p>` : ''}
+  <div class="cols wideleft"><div class="col">
+  <section><form class="fields agask" data-f="agask"><label>Ask your agents<textarea id="agq" name="q" rows="2" maxlength="2000" placeholder="Build Chase’s next session, find a paper, draft a parent text"></textarea></label><button class="btn go">Send</button></form>
+  ${wait.length ? h`<h3>Waiting</h3><ul class="log agwait">${wait.map(q => h`<li><span>${q.text}<small>Sent ${ago(q.at)}${meta.agDirty ? ', not uploaded yet' : ''}</small></span><button type="button" class="btn sm quiet" data-a="agback" data-id="${q.id}">Take back</button></li>`)}</ul>` : h`<p class="soft note">The Front Desk picks these up every hour from 6 AM to 10 PM.</p>`}</section>
+  <section><h2>Reports</h2>${show.length ? show.map((x, i) => h`${!i || day(show[i - 1]) !== day(x) ? h`<h3 class="agday">${dayName(day(x))}</h3>` : ''}${card(x)}`) : blank('No reports yet. The first one lands after the next run.')}${show.length < L.length ? h`<button type="button" class="btn sm" data-a="agall">Show older</button>` : ''}</section></div>
+  <div class="col"><section><h2>The team</h2><ul class="log agteam">${TEAM.map(([id, n, w, hrs]) => { const b = f.beats[id], late = b && Date.now() - b.at > hrs * 36e5; return h`<li><span>${n}<small>${w}</small><small class="${late ? 'late' : ''}">${b ? (late ? 'Late. Last ran ' : 'Last ran ') + ago(b.at).replace('Yesterday', 'yesterday') + (b.note ? '. ' + b.note : '') : 'Has not run yet'}</small></span></li>`; })}</ul><p class="soft note">They read and suggest. They never change a program, message anyone or post.</p><button type="button" class="link" data-a="agoff">Disconnect on this device</button></section></div></div>`;
+};
+
 /* ----- review ----- */
 function weekStats(mon) {
   const end = C.add(mon, 6), inW = d => d >= mon && d <= end, T0 = all('task');
@@ -543,7 +573,7 @@ PAGES.settings = r => {
 let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
-SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['soap', 'SOAP', soapDays().some(x => x.date === today) ? 'Done today' : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
+SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['agents', 'Agents', agNew().length ? agNew().length + ' new' : ''], ['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['soap', 'SOAP', soapDays().some(x => x.date === today) ? 'Done today' : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
 SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
 const planFields = d => { const p = planOf(d); return h`${field('What could get in the way', h`<input type="text" data-auto="plan" data-p="block" data-date="${d}" value="${p.block}" maxlength="300" placeholder="Optional" autocomplete="off">`)}${field('If so, I will', h`<input type="text" data-auto="plan" data-p="then" data-date="${d}" value="${p.then}" maxlength="300" placeholder="Optional" autocomplete="off">`)}`; };
@@ -640,7 +670,7 @@ function paint() {
   setSky(); document.body.classList.toggle('focusing', p === 'focus' && !!meta.timer && !meta.timer.brk); cap.placeholder = p === 'focus' ? 'Park a thought' : 'Write it down'; document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
   if (kept.length) { const now = new Map(fields()); kept.forEach(([n, v]) => { if (now.has(n)) now.get(n).value = v; }); }
   document.querySelectorAll('#nav [data-nav]').forEach(a => { const on = a.dataset.nav === (p === 'goals' && !wide.matches ? 'plan' : p); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['inbox', 'focus', 'money', 'identity', 'soap', 'journal', 'review', 'settings'].includes(p));
+  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['agents', 'inbox', 'focus', 'money', 'identity', 'soap', 'journal', 'review', 'settings'].includes(p));
   document.querySelectorAll('.badge').forEach(b => b.remove()); if (n) [m, $('#nav [data-nav=inbox]')].forEach(x => { const b = document.createElement('i'); b.className = 'badge'; b.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n + ' to sort'); x.append(b); });
   $('#run').innerHTML = meta.timer ? val(h`<a href="#focus"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
   document.title = p === 'today' ? 'First Light' : p === 'soap' ? 'SOAP | First Light' : p[0].toUpperCase() + p.slice(1) + ' | First Light';
@@ -655,7 +685,7 @@ dlg.addEventListener('close', () => { if (stale) paint(); });
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
 let toastT = 0, toastFn = null;
 function toast(msg, act, fn) { const t = $('#toast'); toastFn = fn || null; t.innerHTML = val(h`<span>${msg}</span>${act ? h`<button type="button" class="link" data-a="toastact">${act}</button>` : ''}`); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500); }
-function connect() { if (!/^#connect\//.test(location.hash)) return false; const c = C.setup(location.hash); if (c.url && !(meta.sync && meta.sync.on)) ui.con = c; else Sync.msg = c.url ? 'Sync is already on here. Turn it off first to use a different setup link.' : 'That setup link is not complete. Copy it again.'; history.replaceState(null, '', '#settings/sync'); return true; }
+function connect() { if (/^#agents\/[^\/]+\/agents-/i.test(location.hash)) { AG.link(location.hash); history.replaceState(null, '', '#agents'); return true; } if (!/^#connect\//.test(location.hash)) return false; const c = C.setup(location.hash); if (c.url && !(meta.sync && meta.sync.on)) ui.con = c; else Sync.msg = c.url ? 'Sync is already on here. Turn it off first to use a different setup link.' : 'That setup link is not complete. Copy it again.'; history.replaceState(null, '', '#settings/sync'); return true; }
 const toPart = () => { if (route()[1] && page() === 'settings') { const e = document.getElementById(route()[1]); if (e) e.scrollIntoView(); } };
 window.addEventListener('hashchange', () => { connect(); flush(); closeSheet(); $('#filed').hidden = true; if (route()[0] !== 'settings') { ui.code = false; ui.con = null; Sync.msg = ''; } const old = lastPage; paint(); const month = /^#plan\/month/.test(location.hash) && /^#plan\/month/.test(old); if (!month) { scrollTo(0, 0); view.focus({ preventScroll: true }); } else refocus2(); toPart(); });
 const refocus2 = () => { const e = view.querySelector('.month a.on'); if (e) e.focus({ preventScroll: true }); };
@@ -663,6 +693,8 @@ wide.addEventListener('change', later);
 
 /* ================= actions ================= */
 const A = {
+  agnow() { AG.run(true); }, agall() { ui.agAll = true; paint(); }, agback(e) { const o = agAsk(), q = o.asks[e.dataset.id]; if (q) AG.save({ seen: o.seen, asks: { ...o.asks, [q.id]: { id: q.id, at: q.at, gone: true } } }); paint(); },
+  agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
   skip(e, ev) { ev.preventDefault(); view.focus(); },
   more() { openSheet('more'); }, closesheet() { closeSheet(); }, toastact() { $('#toast').hidden = true; const f = toastFn; toastFn = null; if (f) f(); },
   sheet(e) { openSheet(e.dataset.v, { id: e.dataset.id || '', date: e.dataset.date || '' }); },
@@ -776,6 +808,8 @@ function saveClientNote(id, w) { const x = get(id); if (!x) return closeSheet();
 
 const amt = (d, f) => { const v = C.cents(d.get('amount')); if (v > 0) return v; f.querySelector('[data-err]').textContent = 'Write the amount like 14 or 14.50.'; return 0; };
 const F = {
+  aglink(d, f) { const ok = AG.link(d.get('link')); if (ok) f.reset(); paint(); },
+  agask(d, f) { const q = (d.get('q') || '').trim(); if (!q) return; const id = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), o = agAsk(); f.reset(); AG.save({ seen: o.seen, asks: { ...o.asks, [id]: { id, at: Date.now(), text: q } } }); paint(); toast('Sent to the Front Desk.'); },
   start(d) {
     const title = (d.get('title') || '').trim(); flush();
     if (title && !oneOf(today)) { const k = title.toLowerCase(), t = openTasks().find(x => x.title.trim().toLowerCase() === k && (!x.date || x.date <= today)), g = all('goal').find(x => !x.done && (x.next || '').trim().toLowerCase() === k); if (t) toSlot(t, 'one'); else newTask(title, 'one', g ? { goalId: g.id } : {}); }
@@ -1042,14 +1076,39 @@ const SB = {
 };
 window.addEventListener('storage', e => { if (e.key === LOCAL_BRAIN && meta.sb && meta.sb.mode === 'local') SB.refresh(); });
 
+/* ================= agents: reads their feed, writes only this app's own list of requests ================= */
+const AG = {
+  msg: '', busy: false, again: false,
+  link(t) { const l = C.agentLink(t); if (!l) { AG.msg = 'That is not an agents link. Copy the whole thing and paste it again.'; return false; } AG.msg = ''; setMeta('ag', l); AG.run(true); return true; },
+  save(o) { setMeta('agAsk', o); setMeta('agDirty', true); AG.run(); },
+  see(id) { const o = agAsk(); if (o.seen[id] || !agFeed().items.some(x => x.id === id)) return false; AG.save({ asks: o.asks, seen: { ...o.seen, [id]: Date.now() } }); return true; },
+  async run(loud) {
+    const l = meta.ag; if (!l) return; if (AG.busy) { AG.again = true; return; } if (!navigator.onLine) { if (loud) toast('You are offline. Showing the last reports.'); return; }
+    AG.busy = true; if (loud) later();
+    try {
+      const f = C.agentFeed(await fetchState(l.url, l.code)); if (!f) throw new Error('feed'); if (!meta.ag || meta.ag.code !== l.code) return;
+      const news = JSON.stringify(f) !== JSON.stringify(meta.agFeed || null); if (news) setMeta('agFeed', f); setMeta('agAt', Date.now());
+      const far = C.agentAsk(await fetchState(l.url, l.code + '-ask')); if (!far) throw new Error('asks'); if (!meta.ag || meta.ag.code !== l.code) return;
+      const o = C.agentJoin(far, agAsk(), Date.now()), moved = !C.agentSame(o, agAsk()); if (moved) setMeta('agAsk', o);
+      if (!C.agentSame(o, far)) { const p = await fetch(l.url + '/state?code=' + encodeURIComponent(l.code + '-ask'), { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined, body: JSON.stringify({ app: 'agents-ask', v: 1, asks: o.asks, seen: o.seen }) }); if (!p.ok) throw new Error('HTTP ' + p.status); }
+      const was = meta.agDirty; if (was && C.agentSame(o, agAsk())) setMeta('agDirty', false);
+      AG.msg = ''; if (loud) toast('Agents checked'); if (news || moved || was || page() === 'agents') later();
+    } catch (e) { if (loud) AG.msg = 'Could not reach the agents. Showing the last reports. Anything you asked is saved here.'; }
+    finally { AG.busy = false; if (loud) later(); if (AG.again) { AG.again = false; AG.run(); } }
+  },
+  maybe() { if (meta.ag && (meta.agDirty || Date.now() - (meta.agAt || 0) > 3e5)) AG.run(); }
+};
+/* opening a report marks it read */
+view.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.ag || !d.isConnected) return; if (ui.agOpen) ui.agOpen[d.open ? 'add' : 'delete'](d.dataset.ag); if (d.open && AG.see(d.dataset.ag)) d.classList.remove('is-new'); }, true);
+
 /* ================= clock, wake-ups, updates ================= */
 function wake() { const d = C.today(); if (d !== today) { today = d; ui.fullDay = ui.moreTops = false; flush(); paychecks(); if (typing() || dlg.open) stale = true; else paint(); SB.maybe(); } T.tick(); }
 let minute = '';
-setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (page() === 'today' && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) SB.maybe(); } } }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { wake(); Sync.run(); SB.maybe(); checkUpdate(); } });
+setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (page() === 'today' && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) { SB.maybe(); AG.maybe(); } } } }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { wake(); Sync.run(); SB.maybe(); AG.maybe(); checkUpdate(); } });
 window.addEventListener('pagehide', flush); window.addEventListener('pageshow', e => { if (e.persisted) { wake(); paint(); } });
 window.addEventListener('focus', () => { if (!meta.sync || Date.now() - (meta.sync.at || 0) > 15000) Sync.run(); });
-window.addEventListener('online', () => { Sync.fails = 0; Sync.run(); SB.maybe(); later(); }); window.addEventListener('offline', later);
+window.addEventListener('online', () => { Sync.fails = 0; Sync.run(); SB.maybe(); AG.maybe(); later(); }); window.addEventListener('offline', later);
 let waiting = null, reloading = false, reg = null, checked = 0;
 function checkUpdate() { if (reg && navigator.onLine && Date.now() - checked > 6e5) { checked = Date.now(); reg.update().catch(() => {}); } }
 async function worker() {
@@ -1065,6 +1124,6 @@ async function worker() {
 (async function () {
   try { await load(); } catch (e) { DB.bad = true; }
   today = C.today(); minute = C.nowTime(); connect(); cap.value = LS.get('draft') || ''; paychecks(); paint(); grow(cap); capHint(); toPart();
-  document.body.dataset.ready = '1'; await worker(); if (recs.size) askPersist(); Sync.run(); SB.maybe();
+  document.body.dataset.ready = '1'; await worker(); if (recs.size) askPersist(); Sync.run(); SB.maybe(); AG.maybe();
 })();
 })();
