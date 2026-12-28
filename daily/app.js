@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.9.0 */
+/* First Light app. daily-version: 2027.10.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.9.0';
+const C = window.Core, VERSION = '2027.10.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -477,9 +477,9 @@ function nList() {
 PAGES.notes = r => {
   if (r[1] === 'new' && NT[r[2]]) ui.nk = r[2]; else if (r[1]) { const n = get(r[1]); if (n && n.kind === 'note') return notePage(n); }
   const k = ui.nk, d = ui.nd || (ui.nd = obj(JSON.parse(LS.get('note.new') || '{}'))), due = noteDue().length, ask = { idea: 'What is the idea?', read: 'Say it in your own words', thought: 'What is on your mind?' }[k];
-  return h`${head('Notes', notes().length ? plural(notes().length, 'note') + (due ? ', ' + due + ' back today' : '') : 'Ideas, reading and deep thoughts', h`<a class="btn sm" href="#think">Deep thought</a>`)}
-  <div class="cols"><div class="col"><section class="cd c-${k === 'read' ? 'blue' : k === 'thought' ? 'plum' : 'navy'} nadd"><form class="fields" data-f="note"><div class="lens">${Object.keys(NT).map(x => h`<button type="button" class="${x === k ? 'on' : ''}" aria-pressed="${x === k ? 'true' : 'false'}" data-a="nkind" data-v="${x}">${x === 'thought' ? 'Thought' : NT[x]}</button>`)}</div>
-  <label class="vh" for="nnew">${ask}</label><textarea id="nnew" name="text" rows="4" maxlength="20000" placeholder="${ask}">${d.text || ''}</textarea>
+  return h`${head('Notes', notes().length ? plural(notes().length, 'note') + (due ? ', ' + due + ' back today' : '') : 'Ideas, reading and deep thoughts', h`<span class="nhead"><a class="btn sm" href="../?open=form">Check form</a><a class="btn sm" href="#think">Deep thought</a></span>`)}
+  <div class="cols nbig"><div class="col"><section class="cd c-${k === 'read' ? 'blue' : k === 'thought' ? 'plum' : 'navy'} nadd"><form class="fields" data-f="note"><div class="lens">${Object.keys(NT).map(x => h`<button type="button" class="${x === k ? 'on' : ''}" aria-pressed="${x === k ? 'true' : 'false'}" data-a="nkind" data-v="${x}">${x === 'thought' ? 'Thought' : NT[x]}</button>`)}</div>
+  <label class="vh" for="nnew">${ask}</label><textarea id="nnew" name="text" rows="10" maxlength="20000" placeholder="${ask}">${d.text || ''}</textarea>
   ${k === 'read' ? h`<div class="srcrow"><input id="nsrc" name="src" aria-label="Book, article or podcast" placeholder="Book, article or podcast" maxlength="160" autocomplete="off" value="${d.src == null ? lastSrc() : d.src}"><input id="npage" name="page" aria-label="Page" placeholder="Page" maxlength="20" autocomplete="off" value="${d.page || ''}"></div>` : ''}<button class="btn go">Save</button></form></section>
   ${due ? h`<div class="cd c-plum">${notesCard('')}</div>` : ''}</div>
   <div class="col"><section class="cd c-paper"><div class="lens">${[['all', 'All'], ['idea', 'Ideas'], ['read', 'Reading'], ['thought', 'Thoughts']].map(([v, t]) => h`<button type="button" class="${ui.nt === v ? 'on' : ''}" aria-pressed="${ui.nt === v ? 'true' : 'false'}" data-a="nfilter" data-v="${v}">${t}</button>`)}</div><input type="search" id="nq" placeholder="Search your notes" aria-label="Search your notes" value="${ui.nq}"><div id="nlist">${nList()}</div></section></div></div>`;
@@ -493,7 +493,7 @@ function startBox(n) {
 function notePage(n) {
   const read1 = n.type === 'read', d = n.date;
   return h`<a class="back" href="#notes">${ic('left')}Notes</a>${head(NT[n.type] || 'Note', [dayName(d), noteTag(n)].filter(Boolean).join('. '), h`<a class="btn sm" href="#think/${encodeURIComponent(n.id)}">Think it through</a>`)}
-  <div class="cols"><div class="col"><section class="cd c-paper"><div class="fields">${read1 ? h`${na(n, 'text', 'area', 'In your own words', { rows: 5 })}<div class="srcrow">${na(n, 'src', 'in', 'From', { ph: 'Book, article or podcast' })}${na(n, 'page', 'in', 'Page', {})}</div>${na(n, 'cue', 'in', 'Question to ask yourself later', { ph: 'Why does he start with isometrics?' })}${na(n, 'use', 'area', 'How I could use this', { rows: 2, ph: 'Optional' })}` : h`${na(n, 'title', 'in', n.type === 'idea' ? 'The idea' : 'The question or thought', {})}${na(n, 'text', 'area', 'Everything about it', { rows: 8, ph: 'Keep going. It saves as you type.' })}`}</div><p class="soft note" id="saved">Saves as you type.</p></section></div>
+  <div class="cols nbig nopen"><div class="col"><section class="cd c-paper"><div class="fields">${read1 ? h`${na(n, 'text', 'area', 'In your own words', { rows: 5 })}<div class="srcrow">${na(n, 'src', 'in', 'From', { ph: 'Book, article or podcast' })}${na(n, 'page', 'in', 'Page', {})}</div>${na(n, 'cue', 'in', 'Question to ask yourself later', { ph: 'Why does he start with isometrics?' })}${na(n, 'use', 'area', 'How I could use this', { rows: 2, ph: 'Optional' })}` : h`${na(n, 'title', 'in', n.type === 'idea' ? 'The idea' : 'The question or thought', {})}${na(n, 'text', 'area', 'Everything about it', { rows: 8, ph: 'Keep going. It saves as you type.' })}`}</div><p class="soft note" id="saved">Saves as you type.</p></section></div>
   <div class="col">${startBox(n)}${read1 ? h`<section class="cd c-paper"><h2>Remembering it</h2><p>${n.due ? 'You get asked about this ' + (n.due <= today ? 'today' : inl(n.due)) + '.' : n.lvl >= GAPS.length ? 'You know this one. It stopped coming back.' : 'It does not come back.'}</p><button type="button" class="link" data-a="nback" data-id="${n.id}">${n.due ? 'Stop asking me' : 'Ask me again tomorrow'}</button></section>` : ''}
   <section class="cd c-paper"><h2>More</h2><div class="acts">${read1 ? '' : h`<button type="button" class="btn sm" data-a="naside" data-id="${n.id}">${n.due ? 'Bring it back now' : 'Set aside until tomorrow'}</button>`}${meta.ag ? h`<button type="button" class="btn sm" data-a="nask" data-id="${n.id}">Have my agents dig in</button>` : ''}<button type="button" class="btn sm" data-a="ngoal" data-id="${n.id}">Make it a goal</button>${['done', 'away'].includes(n.status) ? h`<button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="">Open it again</button>` : h`<button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="done">Done with it</button><button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="away">Put it away</button>`}<button type="button" class="btn sm quiet" data-a="ndel" data-id="${n.id}">Delete</button></div></section></div></div>`;
 }
@@ -525,7 +525,7 @@ function statOf(line) {
 }
 function statBox(p) {
   const L = stats(p), by1 = new Map(); L.forEach(x => { const k = exKey(x.item); if (!by1.has(k)) by1.set(k, []); by1.get(k).push(x); });
-  return h`<section class="cd c-paper"><h2>Numbers</h2><form class="inline" data-f="stat" data-id="${p.id}" data-v="${p.name}"><label class="vh" for="stin">What and the number</label><input id="stin" name="text" maxlength="200" autocomplete="off" placeholder="Trap bar 155 x 5"><button class="btn go">Save</button></form>
+  return h`<section class="cd c-paper"><div class="sh"><h2>Numbers</h2>${p.id ? h`<a class="link" href="../?open=form&amp;who=${encodeURIComponent(p.id)}">Check form</a>` : ''}</div><form class="inline" data-f="stat" data-id="${p.id}" data-v="${p.name}"><label class="vh" for="stin">What and the number</label><input id="stin" name="text" maxlength="200" autocomplete="off" placeholder="Trap bar 155 x 5"><button class="btn go">Save</button></form>
   ${by1.size ? h`<ul class="log stats">${[...by1.values()].slice(0, 30).map(l => h`<li><button type="button" data-a="sheet" data-v="stat" data-id="${l[0].id}"><span>${l[0].text}<small>${[shortDate(l[0].date), statWhere(l[0])].filter(Boolean).join('. ')}${l[1] ? h`<br>Before: ${l[1].text}, ${shortDate(l[1].date)}` : ''}</small></span>${ic('right')}</button></li>`)}</ul>` : ''}
   <p class="soft note">${meta.ag ? 'Saved on this device the moment you tap Save, then sent to your agents. Not added to Second Brain’s own charts.' : h`Saved on this device. <a class="link in" href="#agents">Connect your agents</a> so Claude sees them too.`}</p></section>`;
 }
@@ -841,7 +841,7 @@ const typing = () => { const e = document.activeElement; return e && view.contai
 function later() { if (typing() || dlg.open || dragging || moving) { stale = true; return; } paint(); }
 view.addEventListener('focusout', () => setTimeout(() => { if (stale && !typing() && !dlg.open) paint(); }, 0));
 dlg.addEventListener('close', () => { if (stale) paint(); });
-function grow(t) { if (t.classList.contains('deep')) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
+function grow(t) { if (t.classList.contains('deep')) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, t.closest('.nbig') ? 4000 : 320) + 'px'; }
 let toastT = 0, toastFn = null;
 function toast(msg, act, fn) { const t = $('#toast'); toastFn = fn || null; t.innerHTML = val(h`<span>${msg}</span>${act ? h`<button type="button" class="link" data-a="toastact">${act}</button>` : ''}`); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500); }
 function connect() { if (/^#agents\/[^\/]+\/agents-/i.test(location.hash)) { AG.link(location.hash); history.replaceState(null, '', '#agents'); return true; } if (!/^#connect\//.test(location.hash)) return false; const c = C.setup(location.hash); if (c.url && !(meta.sync && meta.sync.on)) ui.con = c; else Sync.msg = c.url ? 'Sync is already on here. Turn it off first to use a different setup link.' : 'That setup link is not complete. Copy it again.'; history.replaceState(null, '', '#settings/sync'); return true; }

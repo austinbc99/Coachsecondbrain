@@ -6,7 +6,7 @@
 (function(){
 'use strict';
 if (window.LIFT) return;
-const LIFT = window.LIFT = {ver:'1.0'};
+const LIFT = window.LIFT = {ver:'1.1'};
 
 /* ======================= geometry ======================= */
 const D = 180/Math.PI;
@@ -137,7 +137,7 @@ const LIFTS = {
     reps(M,H){
       const stand=median(M.filter(m=>m.knee>165).map(m=>m.Hp.y)); const d=M.map(m=>(m.Hp.y-stand)/H);
       return runs(d,v=>v>0.12,3).map(([a,b])=>{ const bot=argmax(M,a,b,m=>m.Hp.y); let s=a; while(s>0&&d[s]>0.008)s--; let e=b; while(e<M.length-1&&d[e]>0.008)e++;
-        return {start:s, bottom:bot, end:e, standY:stand}; }); },
+        return {start:s, bottom:bot, end:e, standY:stand, cut:e===M.length-1&&d[e]>0.02}; }); },
     checks:[
       {k:'depth', label:'Depth (thigh vs parallel)', unit:'°', m:(M,r)=>M[r.bottom].thighElev, st:v=>v<=5?'target':v<=15?'borderline':'error', norm:'hip at or below the knee',
         fix:v=>['Hit depth.','Thigh stops '+r0(v)+'° above parallel. Sit the hips to knee height.']},
@@ -149,7 +149,7 @@ const LIFTS = {
         fix:v=>['Keep the bar over midfoot.','Bar sits '+Math.abs(r0(v))+' cm '+(v>0?'in front of':'behind')+' midfoot at the bottom.']},
       {k:'hipsFirst', label:'Hips rise first', unit:'° tip', m:(M,r)=>hipsFirst(M,r.bottom,r.end,'Hp'), st:v=>v<=4?'target':v<=8?'borderline':'error', norm:'chest and hips rise together',
         fix:v=>['Chest and hips rise together.','Torso tips '+r0(v)+'° forward out of the hole.']},
-      {k:'lockout', label:'Knee at the top', unit:'°', m:(M,r)=>M[r.end].knee, st:v=>v>=168?'target':v>=160?'borderline':'error', norm:'full stand, 168° or more',
+      {k:'lockout', label:'Knee at the top', unit:'°', m:(M,r)=>finish(M,r,'knee'), st:v=>v>=168?'target':v>=160?'borderline':'error', norm:'full stand, 168° or more',
         fix:v=>['Stand all the way up.','Knee finishes at '+r0(v)+'°.']},
       {k:'down', label:'Lowering', unit:' s', dec:1, m:(M,r)=>M[r.bottom].t-M[r.start].t, st:()=>'info', norm:'measured, not scored'},
     ],
@@ -188,7 +188,56 @@ const LIFTS = {
       {k:'down', label:'Lowering', unit:' s', dec:1, m:(M,r)=>M[r.arrive].t-M[r.start].t, st:()=>'info', norm:'measured, not scored'},
     ],
     variant:()=> 'RDL', concentric:r=>[r.bottom, r.lock] },
+
+  split_squat: { label:'Split squat', bar:'S', frontNear:true, primary:'Quads and glutes of the front leg, with the trunk holding still.',
+    reps(M,H){ return dropReps(M,H,'Hp',0.10); },
+    checks:[
+      {k:'depth', label:'Depth (front thigh vs parallel)', unit:'°', m:(M,r)=>M[r.bottom].thighElev, st:v=>v<=10?'target':v<=25?'borderline':'error', norm:'front thigh near parallel',
+        fix:v=>['Get deeper.','Front thigh stops '+r0(v)+'° above parallel. Drop the back knee straight down.']},
+      {k:'heel', label:'Front heel lift', unit:' cm', cm:true, foot:true, m:(M,r)=>M[r.start].He.y-M[r.bottom].He.y, st:v=>v<=1.5?'target':v<=3?'borderline':'error', norm:'heel stays down',
+        fix:v=>['Front heel down.','Front heel lifts '+r1(v)+' cm. Longer stance or a lighter load.']},
+      {k:'tip', label:'Torso change on the way up', unit:'° tip', m:(M,r)=>hipsFirst(M,r.bottom,r.end,'Hp'), st:v=>v<=6?'target':v<=12?'borderline':'error', norm:'torso holds its angle',
+        fix:v=>['Hold the torso angle.','Torso tips '+r0(v)+'° forward out of the bottom.']},
+      {k:'lockout', label:'Front knee at the top', unit:'°', m:(M,r)=>finish(M,r,'knee'), st:v=>v>=155?'target':v>=145?'borderline':'error', norm:'155° or more',
+        fix:v=>['Stand all the way up.','Front knee finishes at '+r0(v)+'°.']},
+      {k:'lean', label:'Torso lean at the bottom', unit:'°', m:(M,r)=>M[r.bottom].trunk, st:()=>'info', norm:'measured, not scored: upright for quads, tipped for glutes'},
+      {k:'down', label:'Lowering', unit:' s', dec:1, m:(M,r)=>M[r.bottom].t-M[r.start].t, st:()=>'info', norm:'measured, not scored'},
+    ],
+    variant:()=> 'Split squat', concentric:r=>[r.bottom, r.end] },
+
+  pushup: { label:'Push-up', bar:'S', primary:'Chest, triceps and front delts, with the trunk holding a straight line.',
+    reps(M,H){ return dropReps(M,H,'S',0.03).filter(r=>M[r.bottom].elbow<150); },
+    checks:[
+      {k:'depth', label:'Elbow at the bottom', unit:'°', m:(M,r)=>M[r.bottom].elbow, st:v=>v<=95?'target':v<=110?'borderline':'error', norm:'95° or less',
+        fix:v=>['Go lower.','Elbow only bends to '+r0(v)+'°. Chest to a fist off the floor.']},
+      {k:'line', label:'Body line (hips)', unit:'°', m:(M,r)=>{ const L=M.slice(r.start,r.end+1).map(bodyLine); return L.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0); }, st:v=>grade(v,14,22), norm:'straight from shoulder to ankle',
+        fix:v=>v>0?['Hips up, ribs down.','Hips sag '+r0(v)+'° out of line. Squeeze glutes.']:['Hips down.','Hips pike '+Math.abs(r0(v))+'° out of line.']},
+      {k:'lockout', label:'Elbow at the top', unit:'°', m:(M,r)=>finish(M,r,'elbow'), st:v=>v>=158?'target':v>=148?'borderline':'error', norm:'158° or more',
+        fix:v=>['Finish the press.','Elbow stops at '+r0(v)+'°. Push the floor away at the top.']},
+      {k:'down', label:'Lowering', unit:' s', dec:1, m:(M,r)=>M[r.bottom].t-M[r.start].t, st:()=>'info', norm:'measured, not scored'},
+    ],
+    variant:()=> 'Push-up', concentric:r=>[r.bottom, r.end] },
 };
+/* reps where one point drops from its usual top height and comes back (split squat hips, push-up shoulders) */
+/* the straightest the joint gets as the rep finishes: the rep is marked over just before the last few degrees */
+function finish(M,r,key){ if(r.cut) return NaN; /* the clip stops before the rep does */ const t=M[r.end].t+0.7; let v=M[r.end][key]; for(let i=r.end;i<M.length&&M[i].t<=t;i++) if(M[i][key]>v) v=M[i][key]; return v; }
+function dropReps(M,H,key,min){
+  const ys=M.map(m=>m[key].y).slice().sort((a,b)=>a-b), top=ys[Math.floor(ys.length*0.12)], d=M.map(m=>(m[key].y-top)/H);
+  return runs(d,v=>v>min,3).map(([a,b])=>{ const bot=argmax(M,a,b,m=>m[key].y); let s=a; while(s>0&&d[s]>0.012)s--; let e=b; while(e<M.length-1&&d[e]>0.012)e++; return {start:s,bottom:bot,end:e,cut:e===M.length-1&&d[e]>0.02}; });
+}
+/* + = hips sag below the shoulder-to-ankle line, − = hips piked above it */
+function bodyLine(m){ const off=180-ang3(m.S,m.Hp,m.A), t=(m.Hp.x-m.S.x)/((m.A.x-m.S.x)||1), y=m.S.y+(m.A.y-m.S.y)*t; return m.Hp.y>y?off:-off; }
+
+/* one photo = one moment. Which checks can honestly be read from it */
+const PHOTO = {
+  squat: (m)=> m.knee<150 ? ['the bottom',['depth','torsoShin','barMid']] : null,
+  split_squat: (m)=> m.knee<150 ? ['the bottom',['depth','lean']] : null,
+  trap_bar: (m)=> m.trunk>25 ? ['the start',['back']] : ['lockout',['lockHip','leanBack']],
+  rdl: (m)=> m.trunk>30 ? ['the bottom',['kneeBot','handLeg','hinge']] : ['lockout',['lockHip','leanBack']],
+  push_press: (m,H)=> (m.S.y-m.W.y)/H>0.22 ? ['lockout',['elbow','arm','barMid','leanBack','legs']] : ['the rack',['rack']],
+  pushup: (m)=> m.elbow<=135 ? ['the bottom',['depth','line']] : ['the top',['lockout','line']],
+};
+const WANT = {squat:'the bottom of the squat', split_squat:'the bottom of the rep'};
 function hingeReps(M){ // reps = torso past 30°; bottom = liftoff (last frame the hands sit at their lowest); top = hands highest after
   const H = M.length ? M[0].Hpx : 1;
   const stand = median(M.filter(m=>m.trunk<12).map(m=>m.trunk)); const st=Number.isFinite(stand)?stand:3;
@@ -229,12 +278,13 @@ LIFT.analyze = function(raw, opt){
   if (!P.hasFoot) warnings.push('Feet not tracked: midfoot estimated from the ankle, heel lift not measured.');
   if (!opt.heightCm) warnings.push('No height entered: cm and m/s are scaled from a 170 cm (5\'7") athlete.');
 
-  const segs = L.reps(M, Hpx);
-  if (!segs.length) return {error:'No reps found. Check the lift picked matches the video and the whole body stays in frame.', warnings};
+  if (L.frontNear && !frontNear(raw, P, f)) return {error:'The front leg has to be the one nearest the camera. Film from the other side, or have the athlete switch legs.', warnings, sw};
+  const segs = L.reps(M, Hpx), skip = opt.skip||[];
+  if (!segs.length) return {error:'No reps found. Check the lift picked matches the video and the whole body stays in frame.', warnings, sw};
   const reps = segs.map((r,i)=>{
     const vals={}, st={};
-    L.checks.forEach(c=>{ if(c.foot && !P.hasFoot){ vals[c.k]=NaN; st[c.k]='na'; return; }
-      let v=c.m(M,r,f); if(c.cm) v*=cmPerPx; vals[c.k]=v; st[c.k]=c.st(v); });
+    L.checks.forEach(c=>{ if((c.foot && !P.hasFoot) || skip.includes(c.k)){ vals[c.k]=NaN; st[c.k]='na'; return; }
+      let v=c.m(M,r,f); if(c.cm) v*=cmPerPx; vals[c.k]=v; st[c.k]=Number.isFinite(v)?c.st(v):'na'; });
     const [ca,cb]=L.concentric(r), bk=L.bar;
     let peak=0; for(let j=ca;j<=cb;j++) peak=Math.max(peak, vel(M,j,bk,mPerPx));
     const dt=M[cb].t-M[ca].t, avg = dt>0 ? (M[ca][bk].y-M[cb][bk].y)*mPerPx/dt : 0;
@@ -271,10 +321,28 @@ LIFT.analyze = function(raw, opt){
   const next = errs.concat(bords).filter(r=>r.fix).slice(0,3).map(r=>({head:r.fix[0], body:r.fix[1]}));
   const grade_ = avgScore>=90?'A':avgScore>=80?'B':avgScore>=70?'C':avgScore>=60?'D':'F';
   return { lift:opt.lift, liftLabel:L.label, variant, primary:L.primary, facing:f>0?'right':'left', side:P.side, fps:r0(P.fps), frames:raw.length,
-    heightCm:Hcm, heightEntered:!!opt.heightCm, foot:P.hasFoot, warnings,
+    heightCm:Hcm, heightEntered:!!opt.heightCm, foot:P.hasFoot, warnings, sw:r2(sw),
     reps: reps.map(r=>({score:r.score, peak:r2(r.peak), avg:r2(r.avg), conf:r2(r.conf), t0:r2(r.t0), t1:r2(r.t1)})),
     rows: rows.map(({fix,...x})=>x), avgScore, grade:grade_, meanAvg:r2(meanAvg), vloss:r0(vloss), nErr:errs.length, nBord:bords.length, verdict, next,
     _M: M, _segs: segs };
+};
+function frontNear(raw, P, f){ // the tracked (near) foot sits ahead of the far one
+  const far = P.side==='left'?'right':'left'; const d=raw.map(fr=>{ const a=fr.kp[P.side+'_ankle'], b=fr.kp[far+'_ankle']; return a&&b ? f*(a.x-b.x) : NaN; }); return !(median(d)<0);
+}
+/* one frame: which position it is, the checks that position allows, and the same rules as video */
+LIFT.photo = function(frame, opt){
+  const L=LIFTS[opt.lift]; if(!L||!frame||!frame.kp) return {error:'No body found in this photo. Use one with the whole body in the shot.'};
+  const P=prepare([frame]), f=facing(P.frames,P.hasFoot), g=n=>P.frames[0].kp['N_'+n];
+  if(['shoulder','elbow','wrist','hip','knee','ankle'].some(n=>!g(n))) return {error:'Part of the body is hidden or cut off. Use a photo with the whole body in the shot.'};
+  const Hpx=(Math.hypot(g('hip').x-g('knee').x,g('hip').y-g('knee').y)+Math.hypot(g('knee').x-g('ankle').x,g('knee').y-g('ankle').y))/0.491, cm=(opt.heightCm||170)/Hpx;
+  const M=measures(P,f,Hpx), k=P.frames[0].kp, sw=Math.abs(k.left_shoulder.x-k.right_shoulder.x)/Hpx, warnings=[];
+  if(sw>0.12) warnings.push('Shoulders look open to the camera. Film straight from the side for true angles.');
+  if(L.frontNear && !frontNear([frame],P,f)) return {error:'The front leg has to be the one nearest the camera. Take it from the other side.', sw, _M:M};
+  const pos=PHOTO[opt.lift](M[0],Hpx); if(!pos) return {error:'This photo looks like the top of the rep. Use one at '+WANT[opt.lift]+'.', sw, _M:M};
+  const z={start:0,dip:0,reach:0,lock:0,hold:[0,0],top:[0,0],lowerStart:0,bottom:0,arrive:0,win:[0,0],end:0};
+  const rows=L.checks.filter(c=>pos[1].includes(c.k)&&!(opt.skip||[]).includes(c.k)).map(c=>{ let v=c.m(M,z,f); if(c.cm) v*=cm; const s=c.st(v);
+    return {k:c.k,label:c.label,unit:c.unit,dec:c.dec,norm:c.norm||'',vals:[v],sts:[s],nErr:+(s==='error'),nBord:+(s==='borderline'),overall:s,worst:v,fix:c.fix&&(s==='error'||s==='borderline')?c.fix(v):null}; });
+  return {lift:opt.lift, liftLabel:L.label, variant:L.label, position:pos[0], side:P.side, facing:f>0?'right':'left', rows, sw, conf:M[0].conf, warnings, heightCm:opt.heightCm||170, heightEntered:!!opt.heightCm, _M:M};
 };
 function fmt(v,row){ if(!Number.isFinite(v)) return '–'; const d=row.dec||0; const s=d?(Math.round(v*10)/10).toFixed(1):String(Math.round(v)); return s+(row.unit||''); }
 LIFT.fmt = fmt;
@@ -290,13 +358,21 @@ async function detector(onMsg){
   await tf.ready();
   try { onMsg&&onMsg('Loading 33-point body model…');
     _det = await poseDetection.createDetector(poseDetection.SupportedModels.BlazePose, {runtime:'tfjs', modelType:'full', enableSmoothing:false}); _detKind='BlazePose (33 points)';
-  } catch(e){ console.warn('[LIFT] BlazePose failed, MoveNet fallback', e); onMsg&&onMsg('Loading 17-point body model…');
+  } catch(e){ console.warn('[LIFT] BlazePose from the first source failed, trying the second', e);
+    try { const base='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/'; await addScript(base+'pose.js');
+      _det = await poseDetection.createDetector(poseDetection.SupportedModels.BlazePose, {runtime:'mediapipe', solutionPath:base.slice(0,-1), modelType:'full', enableSmoothing:false});
+      const c=document.createElement('canvas'); c.width=c.height=64; await _det.estimatePoses(c); _detKind='BlazePose (33 points)'; return _det;
+    } catch(e2){ _det=null; console.warn('[LIFT] second source failed, MoveNet fallback', e2); }
+    onMsg&&onMsg('Loading 17-point body model…');
     _det = await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, {modelType:poseDetection.movenet.modelType.SINGLEPOSE_THUNDER}); _detKind='MoveNet Thunder (17 points)'; }
   return _det;
 }
+const kpOf = p => { if(!p||!p.keypoints) return null; const kp={}; p.keypoints.forEach(k=>{ if(k.name) kp[k.name]={x:k.x,y:k.y,s:k.score==null?1:k.score}; }); return kp.left_hip&&kp.right_hip&&kp.left_knee ? kp : null; };
+LIFT.detectStill = async function(cv, onMsg){ const det=await detector(onMsg); try{ det.reset&&det.reset(); }catch(e){} let kp=null; for(let i=0;i<3;i++){ const p=await det.estimatePoses(cv); kp=kpOf(p&&p[0])||kp; } try{ det.reset&&det.reset(); }catch(e){} return kp&&{t:0,kp}; };
+LIFT.frameAt = async function(v,t,w){ await seek(v,t); const cw=Math.min(w||720,v.videoWidth), c=document.createElement('canvas'); c.width=cw; c.height=Math.round(v.videoHeight*cw/v.videoWidth); c.getContext('2d').drawImage(v,0,0,c.width,c.height); return c; };
 function seek(v,t){ return new Promise(res=>{ const done=()=>{v.removeEventListener('seeked',done);res();}; v.addEventListener('seeked',done); v.currentTime=t; setTimeout(done,1500); }); }
 LIFT.track = async function(file, onProg){
-  const det = await detector(m=>onProg&&onProg(0,m));
+  const det = await detector(m=>onProg&&onProg(0,m)); try{ det.reset&&det.reset(); }catch(e){}
   const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.preload='auto'; v.src=URL.createObjectURL(file);
   await new Promise((res,rej)=>{ v.onloadeddata=res; v.onerror=()=>rej(new Error('This video format could not be read. Try a .mov or .mp4 from the camera.')); setTimeout(res,8000); });
   const dur=Math.min(v.duration||0, 30); if(!dur) throw new Error('Video has no length.');

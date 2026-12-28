@@ -164,6 +164,7 @@ const ICONS={
   more:I('<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>'),
   vald:I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3"/><path d="M12 15V9"/><path d="M16 15v-5"/>'),
   film:I('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/>'),
+  form:I('<circle cx="12" cy="4.5" r="1.8"/><path d="M6 9h12"/><path d="M12 9v5l-4 2.5L9.5 21"/><path d="M12 14l3.5 2.5L14 21"/>'),
   sprint:I('<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>'),
   calendar:I('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>'),
   fallback:I('<circle cx="12" cy="12" r="7.5"/>')
