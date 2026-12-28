@@ -5,9 +5,9 @@
    Older versions of the parent folder's worker deleted every cache on this origin except their own.
    So each shell file is kept twice: in a versioned cache, and in IndexedDB. If the cache is gone the
    IndexedDB copy is served and the cache is rebuilt. This worker only ever deletes its own caches. */
-const VERSION = '2027.6.0';
+const VERSION = '2027.7.0';
 const PREFIX = 'daysheet-', CACHE = PREFIX + VERSION;
-const SHELL = ['index.html', 'app.css', 'core.js', 'app.js', 'manifest.json', 'display.woff', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-mask.png'];
+const SHELL = ['index.html', 'app.css', 'core.js', 'app.js', 'manifest.json', 'hanken.woff2', 'newsreader.woff2', 'doto.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-mask.png'];
 const CHECKED = ['index.html', 'app.css', 'core.js', 'app.js'];
 const BASE = new URL('./', self.location).href;
 
@@ -26,7 +26,7 @@ async function store(mode, fn) {
 /* Behind a sign-in, an expired session answers with a redirect to another site. That must never be saved as the app,
    and opening the app while online has to reach the sign-in. GitHub Pages has no sign-in, so nothing is checked there. */
 const GATED = !self.location.hostname.endsWith('.github.io');
-const TYPES = { html: /html/, css: /css/, js: /javascript/, json: /json/, png: /^image\//, woff: /font|octet/ };
+const TYPES = { html: /html/, css: /css/, js: /javascript/, json: /json/, png: /^image\//, woff2: /font|octet/ };
 const good = (name, r) => r.status === 200 && r.type === 'basic' && !r.redirected && TYPES[name.split('.').pop()].test(r.headers.get('Content-Type') || '');
 const at = name => BASE + (name === 'index.html' ? '' : name);           // some hosts redirect index.html to the folder
 async function signedOut() {

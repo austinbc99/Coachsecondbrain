@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.6.0 */
+/* First Light app. daily-version: 2027.7.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.6.0';
+const C = window.Core, VERSION = '2027.7.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -157,7 +157,7 @@ const T = {
   tick() {
     const t = meta.timer, run = $('#run');
     if (t && t.run && t.len && T.elapsed(t) >= t.len * 6e4) { T.finish(); chime(); return; }
-    run.hidden = !t || page() === 'focus' || document.activeElement === cap;
+    minuteDots(t); run.hidden = !t || ['focus', 'lock', 'home'].includes(page()) || document.activeElement === cap;
     if (!t) return; const s = T.face(t);
     document.querySelectorAll('[data-live=time]').forEach(e => { if (e.textContent !== s) e.textContent = s; });
     const bar = $('#tbar'); if (bar && t.len) bar.setAttribute('width', Math.min(100, T.elapsed(t) / t.len / 600).toFixed(2) + '%');
@@ -182,12 +182,6 @@ function brief() {
 /* the longest block that fits in the gap, leaving five minutes to get there */
 function fits() { const n = nowNext(), ty = typeOf(today), most = Math.min(ty.focus && ty.focus < 45 ? 25 : 45, n.free - 5); return n.cur ? 25 : [45, 25, 15].find(v => v <= most) || 10; }
 const hello = () => { const t = new Date().getHours(); return t < 4 || t >= 17 ? 'Good evening' : t < 12 ? 'Good morning' : 'Good afternoon'; };
-function horizon() {
-  const s = C.sun(new Date()), y = 58 - Math.sin(s.x * Math.PI) * 40;
-  return h`<svg class="horizon ${s.up ? '' : 'moon'}" aria-hidden="true"><circle class="glow" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="46"/><circle class="glow in" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="26"/><circle class="orb" cx="${(6 + s.x * 88).toFixed(1)}%" cy="${y.toFixed(1)}" r="13"/>
-  <svg viewBox="0 0 400 110" preserveAspectRatio="none" width="100%" height="100%"><path class="r1" d="M0 62 28 48 52 57 88 30 112 45 131 37 168 60 204 42 236 56 271 26 296 43 318 35 352 58 379 47 400 55V110H0z"/><path class="r2" d="M0 80 34 66 71 78 109 58 149 76 190 64 228 79 262 62 305 78 341 60 372 72 400 66V110H0z"/><path class="r3" d="M0 92 46 84 98 95 152 82 214 96 268 86 330 97 400 83V110H0z"/></svg></svg>`;
-}
-const setSky = () => { const p = C.sun(new Date()).phase; if (document.body.dataset.sky !== p) document.body.dataset.sky = p; };
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1), installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 /* ================= money: what is left until the next payday. Amounts are whole cents ================= */
@@ -213,9 +207,9 @@ const dueWord = d => d < today ? 'was due ' + inl(d) : 'is due ' + inl(d);
 const potSum = id => sum(all('potlog').filter(x => x.potId === id));
 
 /* ================= pages ================= */
-const route = () => { const p = (location.hash.slice(1) || 'today').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return ''; } }); return p; };
-const PAGES = {}; const page = () => PAGES[route()[0]] ? route()[0] : 'today';
-const ui = { agAll: false, agOpen: null, agPick: '', fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
+const route = () => { const p = (location.hash.slice(1) || 'home').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return ''; } }); return p; };
+const PAGES = {}; const page = () => PAGES[route()[0]] ? route()[0] : 'home';
+const ui = { edit: false, agAll: false, agOpen: null, agPick: '', fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
 const wide = matchMedia('(min-width:768px)');
 const head = (t, sub, right) => h`<header class="head"><div><h1>${t}</h1>${sub ? h`<p class="soft">${sub}</p>` : ''}</div>${right || ''}</header>`;
 const seg = (items, cur, label) => h`<div class="seg" role="group" aria-label="${label}">${items.map(([href, t]) => h`<a href="#${href}" class="${href === cur ? 'on' : ''}" ${href === cur ? h`aria-current="page"` : ''}>${t}</a>`)}</div>`;
@@ -248,32 +242,28 @@ PAGES.today = () => {
   const word = ['', 'Top one', 'Top two', 'Top three', 'Top four', 'Top five'][ty.n], done = shown.filter(t => t.done).length;
   const ids = idents(), voteN = ids.filter(g => voted(g.id, today)).length, first = one ? '' : firstMove(today);
   const idTick = !ids.length ? '' : h`<li><button type="button" class="tick ${voteN === ids.length ? 'on' : ''}" ${ids.length === 1 ? h`role="checkbox" aria-checked="${voteN ? 'true' : 'false'}" data-a="vote" data-id="${ids[0].id}" data-date="${today}"` : h`data-a="sheet" data-v="votes"`}><i>${ic('check')}</i><span>${ids.length === 1 ? ids[0].proof : 'Identity, ' + voteN + ' of ' + ids.length}</span></button></li>`;
-  const rituals = h`${rit.length || ids.length ? h`<section aria-labelledby="h-rit"><h2 id="h-rit" class="vh">Rituals</h2><ul class="ticks">${rit.map(r => { const on = !!get('tick:' + today + ':' + r.id); return h`<li><button type="button" role="checkbox" aria-checked="${on ? 'true' : 'false'}" class="tick ${on ? 'on' : ''}" data-a="tick" data-id="${r.id}"><i>${ic('check')}</i>${r.name}</button></li>`; })}${idTick}</ul></section>`
-    : wide.matches || !recs.size ? h`<button type="button" class="link" data-a="sheet" data-v="ritual">Add a daily ritual</button>` : ''}`;
-  return h`<div class="todaypage">
-  <div class="skyhead"><header class="head"><div><h1>${hello()}</h1><p>${fmt(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div></header>
-    <p class="brief">${brief()}</p><div class="skyrow"><a class="saved" href="#settings/sync" data-chip>${chipIn()}</a><button type="button" class="pill" data-a="sheet" data-v="type" data-date="${today}" aria-label="Day type: ${ty.name}. Change">${ty.name}${ic('down')}</button></div>${horizon()}</div>
-  <div class="cols"><div class="col">
-  <section class="tape ${one ? one.done ? 'is-done' : '' : 'is-empty'}" aria-label="One thing today">
+  const ticks = rit.map(r => { const on = !!get('tick:' + today + ':' + r.id); return h`<li><button type="button" role="checkbox" aria-checked="${on ? 'true' : 'false'}" class="tick ${on ? 'on' : ''}" data-a="tick" data-id="${r.id}"><i>${ic('check')}</i><span>${r.name}</span></button></li>`; });
+  const s = look(), nm = (k, d) => s.cards[k].name || d;
+  const L = {
+    one: h`<section class="onecard ${one ? one.done ? 'is-done' : '' : 'is-empty'}" aria-label="One thing today"><div class="sh"><h2>${nm('one', 'The one thing')}</h2><a class="link" href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
     ${one ? h`<div class="tapetop"><button type="button" class="onet" data-a="sheet" data-v="task" data-id="${one.id}"><strong>${one.title}</strong>${goal ? h`<small>Toward ${goal.title}</small>` : ''}</button>${box(one)}</div>`
       : h`<button type="button" class="onet" data-a="sheet" data-v="start"><strong>${first || 'What is the one thing today?'}</strong><small>${first ? 'Your first move from last night. Tap to set it.' : 'Pick it or write it'}</small></button>`}
-    <div class="tapefoot">${meta.timer ? h`<a class="btn ink sm" href="#focus"><span data-live="time">${T.face(meta.timer)}</span></a>` : h`<button type="button" class="btn ink sm" data-a="focusone" data-v="${fits()}">${ic('play')}Start ${fits()} min</button>`}<a href="#focus">${ty.focus ? h`${mins} of ${ty.focus} min` : mins ? h`${mins} min today` : 'No target today'}</a></div>
-  </section>
-  ${wide.matches ? '' : agentsCard()}
-  ${wide.matches ? '' : soapCard()}
-  ${nudge()}
-  <section aria-labelledby="h-top"><div class="sh"><h2 id="h-top">${word}</h2>${shown.length ? h`<span class="soft">${done} of ${shown.length} done</span>` : ''}</div>
+    <div class="onefoot">${meta.timer ? h`<b class="num" data-live="time">${T.face(meta.timer)}</b><a class="btn go" href="#lock">Back to it</a>` : h`<b class="num">${fits() + ':00'}</b><button type="button" class="btn go" data-a="focusone" data-v="${fits()}">Lock in</button>`}</div></section>`,
+    top: h`<section aria-labelledby="h-top"><div class="sh"><h2 id="h-top">${nm('top', word)}</h2>${shown.length ? h`<span class="soft">${done} of ${shown.length} done</span>` : ''}</div>
     <ul class="rows" data-sort>${shown.map(t => taskRow(t, { grip: shown.length > 1 }))}
     ${shown.length < ty.n ? h`<li><button type="button" class="addrow" data-a="sheet" data-v="pick" data-id="top">${ic('plus')}<span>${shown.length ? 'Add another' : 'Add a priority'}</span></button></li>` : ''}</ul>
     ${extra > 0 ? h`<button type="button" class="link" data-a="moretops">${extra} more held back on a ${ty.name.toLowerCase()} day</button>` : ''}
-    ${others ? h`<a class="link" href="#inbox/tasks">${plural(others, 'other task')} for today</a>` : ''}
-  </section>
-  ${wide.matches ? rituals : ''}
-  </div><div class="col">
-  <section aria-labelledby="h-day"><div class="sh"><h2 id="h-day">${wide.matches || ui.fullDay ? 'Schedule' : 'Next up'}</h2>${!wide.matches && items.length > Math.min(few, ahead.length) ? h`<button type="button" class="link" data-a="fullday">${ui.fullDay ? 'Show less' : 'Full day'}</button>` : h`<a class="link" href="#plan/week">Week</a>`}</div>
+    ${others ? h`<a class="link" href="#inbox/tasks">${plural(others, 'other task')} for today</a>` : ''}</section>`,
+    rituals: h`<section aria-labelledby="h-rit"><div class="sh"><h2 id="h-rit">${nm('rituals', 'Rituals')}</h2></div>${rit.length || ids.length ? h`<ul class="ticks">${ticks}${idTick}</ul>` : h`<button type="button" class="addrow" data-a="sheet" data-v="ritual">${ic('plus')}<span>Add a daily ritual</span></button>`}</section>`,
+    schedule: h`<section aria-labelledby="h-day"><div class="sh"><h2 id="h-day">${nm('schedule', wide.matches || ui.fullDay ? 'Your day' : 'Next up')}</h2>${!wide.matches && items.length > Math.min(few, ahead.length) ? h`<button type="button" class="link" data-a="fullday">${ui.fullDay ? 'Show less' : 'Full day'}</button>` : h`<a class="link" href="#plan/week">Week</a>`}</div>
     ${cut.length ? h`<ul class="items">${cut.map((x, i) => [i === nowAt && (ui.fullDay || wide.matches) && i > 0 ? h`<li class="now" aria-label="Now"><span>${C.clock(C.nowTime())}</span></li>` : '', itemRow(x, today, ends(x) <= now ? 'over' : '')])}</ul>` : h`<p class="soft pad">${items.length ? 'Nothing left on the schedule.' : 'Nothing scheduled.'} <button type="button" class="link in" data-a="sheet" data-v="event" data-date="${today}">Add an event</button></p>`}
-    ${also.length && (wide.matches || ui.fullDay || !cut.length) ? h`<button type="button" class="link" data-a="sheet" data-v="also" data-date="${today}">${plural(also.length, 'more client')} in, no time set</button>` : ''}
-  </section>${wide.matches ? h`${agentsCard()}${soapCard()}` : rituals}</div></div></div>`;
+    ${also.length && (wide.matches || ui.fullDay || !cut.length) ? h`<button type="button" class="link" data-a="sheet" data-v="also" data-date="${today}">${plural(also.length, 'more client')} in, no time set</button>` : ''}</section>`,
+    soap: soapCard(s.cards.soap.name), agents: agentsCard(s.cards.agents.name), money: moneyCard(s)
+  }, side = k => s.order.filter(c => s.cards[c].side === k).map(c => card(c, L[c], s));
+  return h`<div class="todaypage ${ui.edit ? 'editing' : ''}"><header class="dayhead"><div class="dayline"><span>${fmt(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span><span class="dayacts"><button type="button" class="pill" data-a="sheet" data-v="type" data-date="${today}" aria-label="Day type: ${ty.name}. Change">${ty.name}${ic('down')}</button>${ui.edit ? '' : h`<button type="button" class="ib" data-a="edit" aria-label="Edit this page">${ic('edit')}</button>`}</span></div>
+    <h1>${hello()}, Austin.</h1><p class="ital">${brief()}</p><a class="saved" href="#settings/sync" data-chip>${chipIn()}</a></header>
+  ${ui.edit ? '' : nudge()}
+  ${wide.matches ? h`<div class="cols"><div class="col" data-side="l">${side('l')}</div><div class="col" data-side="r">${side('r')}</div></div>` : h`<div class="col" data-side="">${s.order.map(c => card(c, L[c], s))}</div>`}</div>`;
 };
 
 PAGES.inbox = r => {
@@ -444,10 +434,10 @@ const soapOf = d => get('soap:' + d), soapDays = () => all('soap').filter(x => [
 /* the last one written before today, for up to a week, so a missed day does not lose it */
 const soapBack = () => soapDays().find(x => x.date < today && x.date >= C.add(today, -7) && ['ref', 's', 'a', 'p'].some(k => (x[k] || '').trim())) || null;
 const soapCheck = x => h`<button type="button" class="chk ${x.done ? 'on' : ''}" role="checkbox" aria-checked="${x.done ? 'true' : 'false'}" aria-label="Did it: ${x.a}" data-a="soapdone" data-id="${x.id}">${ic('check')}</button>`;
-function soapCard() {
+function soapCard(name) {
   const b = soapBack(), t = soapDays().find(x => x.date === today), go = h`<a class="soapgo" href="#soap"><span>${t ? 'Today’s SOAP' : 'Write today’s SOAP'}${t && t.ref ? h`<small>${t.ref}</small>` : t ? '' : h`<small>Scripture, observation, action, prayer</small>`}</span>${ic('right')}</a>`;
-  if (!b) return h`<section class="soapcard" aria-label="SOAP">${go}</section>`;
-  return h`<section class="soapcard" aria-labelledby="h-soap"><div class="sh"><h2 id="h-soap">From ${inl(b.date)}</h2><a class="link" href="#soap/${b.date}">Read it all</a></div>
+  if (!b) return h`<section class="soapcard" aria-labelledby="h-soap"><div class="sh"><h2 id="h-soap">${name || 'SOAP'}</h2></div>${go}</section>`;
+  return h`<section class="soapcard" aria-labelledby="h-soap"><div class="sh"><h2 id="h-soap">${name || 'From ' + inl(b.date)}</h2><a class="link" href="#soap/${b.date}">Read it all</a></div>
   ${b.ref || b.s ? h`<div class="sverse">${b.s ? h`<p class="clip3">${b.s}</p>` : ''}${b.ref ? h`<cite>${b.ref}</cite>` : ''}</div>` : ''}
   ${b.a ? h`<div class="sact ${b.done ? 'is-done' : ''}"><div><h3>Action</h3><p class="clip3">${b.a}</p></div>${soapCheck(b)}</div>` : ''}
   ${b.p ? h`<div class="spray"><h3>Prayer</h3><p class="clip3">${b.p}</p></div>` : ''}${go}</section>`;
@@ -474,9 +464,9 @@ const agWait = () => { const got = new Set(agFeed().items.map(x => x.ask).filter
 /* Second Brain's cloud copy going quiet means the agents are working from old notes, so say so */
 const agStale = () => { const b = agFeed().brainAt; return b && Date.now() - b > 2 * 864e5 ? b : 0; };
 const agPart = p => h`${p.h ? h`<h4>${p.h}</h4>` : ''}${p.text ? h`<p class="pre">${p.text}</p>` : ''}${p.list.length ? h`<ul class="aglist">${p.list.map(x => h`<li>${x}</li>`)}</ul>` : ''}${p.rows.length ? h`<div class="agtable" tabindex="0" role="region" aria-label="${p.h || 'Table'}"><table>${p.cols.length ? h`<thead><tr>${p.cols.map(c => h`<th scope="col">${c}</th>`)}</tr></thead>` : ''}<tbody>${p.rows.map(r => h`<tr>${r.map(c => h`<td>${c}</td>`)}</tr>`)}</tbody></table></div>` : ''}${p.links.map(l => h`<a class="link" href="${l.url}" target="_blank" rel="noopener noreferrer">${l.t}</a>`)}`;
-function agentsCard() {
+function agentsCard(name) {
   const n = agNew(), s = agStale(); if (!n.length && !(meta.ag && s)) return '';
-  return h`<section class="agcard" aria-labelledby="h-ag"><div class="sh"><h2 id="h-ag">From your agents</h2><a class="link" href="#agents">${n.length > 2 ? 'See all ' + n.length : 'Open'}</a></div>${n.slice(0, 2).map(x => h`<a class="agrow" href="#agents/${x.id}"><span>${x.title}<small>${agentName(x.agent)}, ${ago(x.at)}</small></span>${ic('right')}</a>`)}${s ? h`<p class="soft note">Second Brain last saved to the cloud ${ago(s)}. Open it on your iPad so the agents see your latest notes.</p>` : ''}</section>`;
+  return h`<section class="agcard" aria-labelledby="h-ag"><div class="sh"><h2 id="h-ag">${name || 'From your agents'}</h2><a class="link" href="#agents">${n.length > 2 ? 'See all ' + n.length : 'Open'}</a></div>${n.slice(0, 2).map(x => h`<a class="agrow" href="#agents/${x.id}"><span>${x.title}<small>${agentName(x.agent)}, ${ago(x.at)}</small></span>${ic('right')}</a>`)}${s ? h`<p class="soft note">Second Brain last saved to the cloud ${ago(s)}. Open it on your iPad so the agents see your latest notes.</p>` : ''}</section>`;
 }
 PAGES.agents = r => {
   if (!meta.ag) return h`${head('Agents', 'Claude tasks that run on a schedule and report here.')}${AG.msg ? h`<p class="msg" role="status">${AG.msg}</p>` : ''}<form class="fields" data-f="aglink"><label>Agents link<input id="agin" name="link" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here"></label><button class="btn go">Connect</button></form>`;
@@ -551,6 +541,7 @@ PAGES.money = r => {
 PAGES.settings = r => {
   const c = cfg(), rit = all('ritual').sort(ord), y = meta.sync, sb = meta.sb, n = recs.size - [...recs.values()].filter(x => x.deleted).length;
   return h`${head('Settings')}<div class="cols"><div class="col">
+  <section class="card"><h2>How it looks</h2><p class="soft">Move, hide, rename and recolor what is on Home and Today.</p><div class="acts"><button type="button" class="btn sm go" data-a="edit">Edit the layout</button><button type="button" class="btn sm" data-a="sheet" data-v="look">Colors, text and tabs</button></div></section>
   <section><h2>Day types</h2><ul class="log">${TYPES.map(t => { const d = typeInfo(t); return h`<li><button type="button" data-a="sheet" data-v="dt" data-id="${t}"><span>${d.name}<small>${d.n + (d.n === 1 ? ' priority' : ' priorities')}, ${d.focus ? d.focus + ' min focus' : 'no focus target'}, clients ${d.who ? 'shown' : 'hidden'}</small></span>${ic('right')}</button></li>`; })}</ul></section>
   <section><h2>Usual week</h2><div class="weekset">${[1, 2, 3, 4, 5, 6, 0].map(i => h`<label><span>${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]}</span><select data-ch="week" data-id="${i}">${TYPES.map(t => h`<option value="${t}" ${c.week[i] === t ? h`selected` : ''}>${TYPE[t].name}</option>`)}</select></label>`)}</div></section>
   <section><h2>Rituals</h2>${rit.length ? h`<ul class="log">${rit.map(x => h`<li><button type="button" data-a="sheet" data-v="ritual" data-id="${x.id}"><span>${x.name}<small>${!x.types || !x.types.length || x.types.length === 4 ? 'Every day type' : x.types.filter(t => TYPE[t]).map(t => TYPE[t].name).join(', ')}</small></span>${ic('right')}</button></li>`)}</ul>` : h`<p class="soft">Small things you want to do most days. They show as checks on Today.</p>`}<button type="button" class="btn sm" data-a="sheet" data-v="ritual">${ic('plus')}Add a ritual</button></section>
@@ -573,7 +564,83 @@ PAGES.settings = r => {
 let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
-SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['agents', 'Agents', agNew().length ? agNew().length + ' new' : ''], ['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['soap', 'SOAP', soapDays().some(x => x.date === today) ? 'Done today' : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
+/* ================= look: his own layout, names and colors. One record, so it syncs, backs up and can be undone ================= */
+const CARDS = { one: ['The one thing', 'navy', 'l'], top: ['Top priorities', 'paper', 'l'], rituals: ['Rituals', 'paper', 'l'], schedule: ['Your day', 'paper', 'r'], soap: ['SOAP', 'green', 'r'], agents: ['From your agents', 'paper', 'r'], money: ['Money', 'amber', 'r'] };
+const COLORS = [['paper', 'Paper'], ['navy', 'Sunrise'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['black', 'Black'], ['blue', 'Blue'], ['plum', 'Plum']];
+const TABS = { plan: 'Plan', training: 'Training', clients: 'Clients', agents: 'Agents', inbox: 'Inbox', focus: 'Focus', money: 'Money', goals: 'Goals', identity: 'Identity', soap: 'SOAP', journal: 'Journal', review: 'Review', settings: 'Settings' };
+const ACCENTS = [['#14233f', 'Navy'], ['#12603c', 'Green'], ['#a3182b', 'FitClub red'], ['#b4531a', 'Sunrise'], ['#6b2f7a', 'Plum'], ['#1f5fae', 'Blue'], ['#17201b', 'Black']];
+const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, line1 = (v, n) => typeof v === 'string' ? v.trim().slice(0, n || 40) : '';
+/* whatever is stored, what comes out is complete and safe to draw */
+function look() {
+  const s = obj((get('look:main') || {}).v), ids = Object.keys(CARDS), order = (Array.isArray(s.order) ? s.order : []).filter((x, i, l) => CARDS[x] && l.indexOf(x) === i), c = obj(s.cards), hm = obj(s.home), cards = {};
+  ids.forEach(k => { const o = obj(c[k]); cards[k] = { name: line1(o.name), color: COLORS.some(x => x[0] === o.color) ? o.color : CARDS[k][1], side: o.side === 'l' || o.side === 'r' ? o.side : CARDS[k][2], off: o.off === true && k !== 'one' }; });
+  const tabs = (Array.isArray(s.tabs) ? s.tabs : ['plan', 'money', 'soap']).filter((x, i, l) => TABS[x] && l.indexOf(x) === i).slice(0, 3);
+  const door = (k, col) => { const o = obj(hm[k]); return { name: line1(o.name, 24), note: line1(o.note, 60), color: COLORS.some(x => x[0] === o.color) ? o.color : col }; };
+  return { theme: ['light', 'dark', 'sun'].includes(s.theme) ? s.theme : 'light', accent: /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '', size: ['s', 'm', 'l'].includes(s.size) ? s.size : 'm', nums: s.nums === 'plain' ? 'plain' : 'dots', order: [...order, ...ids.filter(k => !order.includes(k))], cards, tabs, home: { line: line1(hm.line, 80), flip: hm.flip === true, fl: door('fl', 'navy'), sb: door('sb', 'green') } };
+}
+const setLook = o => { const s = look(); return put({ id: 'look:main', kind: 'look', v: { ...s, ...o } }); };
+const setCard = (k, o) => { const s = look(); setLook({ cards: { ...s.cards, [k]: { ...s.cards[k], ...o } } }); };
+const lum = x => { const f = i => { const v = parseInt(x.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(1) + .7152 * f(3) + .0722 * f(5); };
+const ratio = (p, q) => { const a = lum(p), b = lum(q); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+/* a color he picks is nudged until buttons and lines made of it can be seen on the page */
+function readable(x, bg) { const up = lum(bg) < .2, mix = v => Math.round(up ? v + (255 - v) * .1 : v * .9); for (let i = 0; i < 30 && ratio(x, bg) < 3.2; i++) x = '#' + [1, 3, 5].map(i2 => mix(parseInt(x.slice(i2, i2 + 2), 16)).toString(16).padStart(2, '0')).join(''); return x; }
+function applyLook(p) {
+  const s = look(), dark = s.theme === 'dark' || (s.theme === 'sun' && !C.sun(new Date()).up), r = document.documentElement, night = p === 'home' || p === 'lock';
+  r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.size = s.size; r.dataset.nums = s.nums;
+  if (s.accent && !night) { const a = readable(s.accent, dark ? '#131c30' : '#f1f3ef'); r.style.setProperty('--accent', a); r.style.setProperty('--accent-ink', ratio(a, '#ffffff') >= ratio(a, '#101828') ? '#ffffff' : '#101828'); } else { r.style.removeProperty('--accent'); r.style.removeProperty('--accent-ink'); }
+  const m = $('meta[name=theme-color]'), c = night ? '#070b14' : dark ? '#0a101e' : '#e3e6e1'; if (m && m.content !== c) m.content = c;
+  const nav = $('#nav'), on = ['home', 'today', ...s.tabs]; [...nav.querySelectorAll('[data-nav]')].forEach(a => { a.hidden = !on.includes(a.dataset.nav); }); const more = nav.querySelector('.morebtn');
+  if ([...nav.querySelectorAll('[data-nav]:not([hidden])')].map(a => a.dataset.nav).join() !== on.join()) on.forEach(k => nav.insertBefore(nav.querySelector('[data-nav="' + k + '"]'), more));
+  nav.dataset.n = on.length + 1;
+}
+const swatches = (cur, a, id) => h`<div class="swatches" role="group" aria-label="Color">${COLORS.map(([c, n]) => h`<button type="button" class="sw1 cd c-${c} ${c === cur ? 'on' : ''}" aria-pressed="${c === cur ? 'true' : 'false'}" data-a="${a}" data-id="${id}" data-v="${c}"><span>${n}</span></button>`)}</div>`;
+SH.card = a => { const s = look(), c = s.cards[a.id]; if (!c) return null; return ['Change this card', h`${field('Name', h`<input type="text" data-lk="card" data-id="${a.id}" value="${c.name}" maxlength="40" placeholder="${CARDS[a.id][0]}" autocomplete="off">`)}<div class="f"><span>Color</span>${swatches(c.color, 'lkcard', a.id)}</div><div class="acts">${a.id === 'one' ? '' : h`<button type="button" class="btn sm" data-a="lkhide" data-id="${a.id}">${c.off ? 'Show this card' : 'Hide this card'}</button>`}<button type="button" class="btn sm go" data-a="closesheet">Done</button></div>`]; };
+SH.door = a => { const s = look(), d = s.home[a.id]; if (!d || !d.color) return null; const first = a.id === 'fl'; return ['Change ' + (first ? 'First Light' : 'Second Brain'), h`${field('Name', h`<input type="text" data-lk="door" data-id="${a.id}" data-p="name" value="${d.name}" maxlength="24" placeholder="${first ? 'First Light' : 'Second Brain'}" autocomplete="off">`)}${field('Line under it', h`<input type="text" data-lk="door" data-id="${a.id}" data-p="note" value="${d.note}" maxlength="60" placeholder="${first ? 'Your day, SOAP and money' : 'Your athletes and programs'}" autocomplete="off">`)}<div class="f"><span>Color</span>${swatches(d.color, 'lkdoor', a.id)}</div><button type="button" class="btn sm go" data-a="closesheet">Done</button>`]; };
+SH.look = () => { const s = look(), pick = (k, L) => h`<div class="lens">${L.map(([v, n]) => h`<button type="button" class="${s[k] === v ? 'on' : ''}" aria-pressed="${s[k] === v ? 'true' : 'false'}" data-a="lkset" data-id="${k}" data-v="${v}">${n}</button>`)}</div>`;
+  return ['Colors, text and tabs', h`<div class="f"><span>Background</span>${pick('theme', [['light', 'Light'], ['dark', 'Dark'], ['sun', 'With the sun']])}</div>
+  <div class="f"><span>Button color</span><div class="dots">${ACCENTS.map(([c, n], i) => h`<button type="button" class="ac ac${i} ${s.accent === c ? 'on' : ''}" aria-label="${n}" aria-pressed="${s.accent === c ? 'true' : 'false'}" data-a="lkset" data-id="accent" data-v="${c}"></button>`)}<label class="acpick">Any color<input type="color" data-lk="accent" value="${s.accent || '#14233f'}"></label></div></div>
+  <div class="f"><span>Text size</span>${pick('size', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large']])}</div><div class="f"><span>Big numbers</span>${pick('nums', [['dots', 'Dots'], ['plain', 'Plain']])}</div>
+  <div class="f"><span>Tabs. Pick three. A fourth takes the last one’s place</span><div class="picks">${Object.keys(TABS).map(k => h`<button type="button" class="pick ${s.tabs.includes(k) ? 'on' : ''}" aria-pressed="${s.tabs.includes(k) ? 'true' : 'false'}" data-a="lktab" data-id="${k}">${TABS[k]}</button>`)}</div></div>
+  <div class="acts"><button type="button" class="btn sm go" data-a="closesheet">Done</button><button type="button" class="btn sm quiet" data-a="lkreset">Put everything back</button></div>`]; };
+
+/* one card on Today. While editing, what is inside cannot be tapped by accident */
+function card(k, body, s) {
+  const c = s.cards[k], n = c.name || CARDS[k][0], b = val(body).trim(); if (!ui.edit) return c.off || !b ? '' : h`<div class="cd c-${c.color}" data-card="${k}">${body}</div>`;
+  return h`<div class="cd c-${c.color} is-edit ${c.off ? 'is-off' : ''}" data-card="${k}"><div class="edbar"><button type="button" class="ib" data-cardgrip="${k}" aria-label="Move ${n}. Drag it, or use the arrow keys.">${ic('grip')}</button><b>${n}${c.off ? ', hidden' : ''}</b><button type="button" class="btn sm" data-a="sheet" data-v="card" data-id="${k}">Change</button></div><div class="edin" inert>${b ? body : h`<p class="soft">Nothing to show here right now.</p>`}</div></div>`;
+}
+/* Home is safe to leave open: it shows counts and times, never a client's name */
+const inToday = () => { const d = meta.sbCache && meta.sbCache.days && meta.sbCache.days[today]; if (!meta.sb || !d) return null; return new Set([...d.slots.flatMap(s => s.who), ...d.also].map(w => w.id || w.name)).size; };
+function quiet() { const n = nowNext(), t = i => i.x.who ? 'Coaching' : i.x.title; return n.cur ? t(n.cur) + ' until ' + at(n.cur.e) : n.next ? 'Free until ' + at(n.next.s) : ''; }
+PAGES.home = () => {
+  const s = look(), H = s.home, one = oneOf(today), t = meta.timer, left = tasksOn(today).filter(x => x.slot && !x.done).length + ritualsOn(today).filter(r => !get('tick:' + today + ':' + r.id)).length, inn = inToday(), e = ui.edit;
+  const door = (k, href, name, note, n, w) => { const d = H[k], inner = h`<span class="dl"><strong>${d.name || name}</strong><span>${d.note || note}</span></span>${n == null ? h`<span class="dr">${ic('right')}</span>` : h`<span class="dr"><b class="num">${n}</b><span>${w}</span></span>`}`; return e ? h`<button type="button" class="door cd c-${d.color} is-edit" data-a="sheet" data-v="door" data-id="${k}">${inner}<em>Change</em></button>` : h`<a class="door cd c-${d.color}" href="${href}">${inner}</a>`; };
+  const doors = [door('fl', '#today', 'First Light', 'Your day, SOAP and money', left, 'left today'), door('sb', '../', 'Second Brain', 'Your athletes and programs', inn, 'in today')]; if (H.flip) doors.reverse();
+  return h`<div class="homepage"><header class="hometop"><span>${fmt(today, { weekday: 'long', month: 'short', day: 'numeric' })}</span>${e ? '' : h`<span class="homer"><span>${quiet()}</span><button type="button" class="ib" data-a="edit" aria-label="Edit this page">${ic('edit')}</button></span>`}</header>
+  <section class="homeone" aria-label="One thing today">${e ? h`<label class="edline"><span class="vh">Greeting line</span><input type="text" data-lk="line" value="${H.line}" maxlength="80" placeholder="${hello()}, Austin. One thing today." autocomplete="off"></label>` : h`<p class="ital">${H.line || hello() + ', Austin. ' + (one && one.done ? 'That one is done.' : 'One thing today.')}</p>`}
+  <h1><button type="button" data-a="sheet" data-v="start" class="${one && one.done ? 'struck' : ''}">${one ? one.title : 'What is the one thing?'}</button></h1>
+  ${t ? h`<a class="lockbtn" href="#lock">${t.brk ? 'On a break' : t.run ? 'Locked in' : 'Paused'}<b class="num" data-live="time">${T.face(t)}</b></a>` : h`<a class="lockbtn" href="#lock">Lock in<b class="num">${(ui.len || fits()) + ':00'}</b></a>`}</section>
+  <nav class="doors" aria-label="Your apps">${doors}</nav>${e ? h`<button type="button" class="btn sm" data-a="lkflip">Swap the two</button>` : ''}</div>`;
+};
+PAGES.lock = () => {
+  const t = meta.timer, o = oneOf(today), task = o && !o.done ? o : topsOf(today).find(x => !x.done) || null, len = t ? t.len : ui.len || fits(), n = nowNext(), nx = n.cur ? '' : n.next ? 'Next: ' + (n.next.x.who ? 'coaching' : n.next.x.title) + ', ' + at(n.next.s) : '';
+  const msg = !t ? 'Just this. Nothing else.' : t.brk ? 'Get up. Drink some water.' : t.run ? 'Locked in.' : 'Paused.';
+  return h`<div class="lockpage"><header class="hometop"><a class="link" href="#home">Leave</a><span>${nx}</span></header>
+  <section class="lockin"><p class="ital" role="status">${msg}</p><p class="big num" data-live="time" role="timer">${t ? T.face(t) : len + ':00'}</p>
+  ${len ? h`<div class="mins ${len > 45 ? 'many' : ''}" aria-hidden="true">${Array.from({ length: Math.min(len, 120) }, () => h`<i></i>`)}</div>` : ''}
+  <h1>${t ? t.title : task ? task.title : 'Pick one thing first'}</h1>
+  <div class="acts">${t ? h`<button type="button" class="btn big go" data-a="${t.run ? 'tpause' : 'tresume'}">${t.run ? 'Pause' : 'Keep going'}</button><button type="button" class="btn big" data-a="tfinish">${t.brk ? 'End break' : 'Finish'}</button>` : task ? h`<button type="button" class="btn big go" data-a="tstart" data-id="${task.id}" data-v="${len}">Start</button>` : h`<button type="button" class="btn big go" data-a="sheet" data-v="start">Set the one thing</button><button type="button" class="btn big" data-a="tstart" data-id="" data-v="${len}">Start without one</button>`}</div>
+  ${t ? '' : h`<div class="picks" role="group" aria-label="Minutes">${[15, 25, 45, 60, 90].map(v => h`<button type="button" class="pick ${v === len ? 'on' : ''}" aria-pressed="${v === len ? 'true' : 'false'}" data-a="flen" data-v="${v}">${v}</button>`)}</div>`}</section></div>`;
+};
+/* one dot a minute, going out as he works */
+function minuteDots(t) { const d = view.querySelectorAll('.mins i'); if (!d.length) return; const on = t && t.len ? Math.ceil(Math.max(0, t.len * 6e4 - T.elapsed(t)) / 6e4) : d.length; d.forEach((x, i) => x.classList.toggle('out', i >= on)); }
+function moneyCard(s) {
+  const w = moneyNow(), n = s.cards.money.name || 'Money', hide = h`<button type="button" class="btn sm" data-a="mhide" aria-pressed="${meta.moneyHide ? 'true' : 'false'}">${meta.moneyHide ? 'Show amounts' : 'Hide amounts'}</button>`;
+  if (!w) return h`<section aria-labelledby="h-mon"><div class="sh"><h2 id="h-mon">${n}</h2></div><p>Put in your paycheck once and this counts down to the next one.</p><a class="btn sm" href="#money">Set it up</a></section>`;
+  return h`<section aria-labelledby="h-mon"><div class="sh"><h2 id="h-mon">${n}</h2>${hide}</div><a class="moneyrow" href="#money"><span><b class="num">${w.days}</b> ${w.days === 1 ? 'day' : 'days'} to payday</span><span>${usd(w.left)} left<small>${w.due.length ? plural(w.due.length, 'bill') + ' still due' : 'No bills due before then'}</small></span></a></section>`;
+}
+
+SH.more = () => { const on = look().tabs, x = { agents: agNew().length ? agNew().length + ' new' : '', inbox: all('inbox').length ? all('inbox').length + ' to sort' : '', focus: minutesOn(today) ? hm(minutesOn(today)) : '', identity: idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : '', soap: soapDays().some(q => q.date === today) ? 'Done today' : '' };
+  return ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[...Object.keys(TABS).filter(k => !on.includes(k)).map(k => [k, TABS[k], x[k]]), ['review/trends', 'Stats']].map(([p, t, n]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${n ? h`<small>${n}</small>` : ''}</a>`)}</nav><button type="button" class="btn" data-a="edit">${ic('edit')}Edit how it looks</button>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`]; };
 SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
 const planFields = d => { const p = planOf(d); return h`${field('What could get in the way', h`<input type="text" data-auto="plan" data-p="block" data-date="${d}" value="${p.block}" maxlength="300" placeholder="Optional" autocomplete="off">`)}${field('If so, I will', h`<input type="text" data-auto="plan" data-p="then" data-date="${d}" value="${p.then}" maxlength="300" placeholder="Optional" autocomplete="off">`)}`; };
@@ -667,19 +734,19 @@ function paint() {
   const p = page(), key = location.hash, same = key === lastPage, k = same && view.contains(document.activeElement) ? keyOf(document.activeElement) : '';
   /* anything typed into a form but not saved yet survives a repaint */
   const fields = () => [...view.querySelectorAll('form [name]')].map(e => [e.form.dataset.f + '|' + e.name, e]), kept = same ? fields().filter(([, e]) => e.value !== e.defaultValue).map(([n, e]) => [n, e.value]) : [];
-  setSky(); document.body.classList.toggle('focusing', p === 'focus' && !!meta.timer && !meta.timer.brk); cap.placeholder = p === 'focus' ? 'Park a thought' : 'Write it down'; document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
+  applyLook(p); document.body.classList.toggle('focusing', (p === 'focus' || p === 'lock') && !!meta.timer && !meta.timer.brk); if (ui.edit && p !== 'home' && p !== 'today') ui.edit = false; document.body.classList.toggle('editing', ui.edit); $('#edbar').hidden = !ui.edit; cap.placeholder = p === 'focus' || p === 'lock' ? 'Park a thought' : 'Write it down'; document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
   if (kept.length) { const now = new Map(fields()); kept.forEach(([n, v]) => { if (now.has(n)) now.get(n).value = v; }); }
   document.querySelectorAll('#nav [data-nav]').forEach(a => { const on = a.dataset.nav === (p === 'goals' && !wide.matches ? 'plan' : p); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['agents', 'inbox', 'focus', 'money', 'identity', 'soap', 'journal', 'review', 'settings'].includes(p));
+  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', !document.querySelector('#nav .on:not([hidden])'));
   document.querySelectorAll('.badge').forEach(b => b.remove()); if (n) [m, $('#nav [data-nav=inbox]')].forEach(x => { const b = document.createElement('i'); b.className = 'badge'; b.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n + ' to sort'); x.append(b); });
-  $('#run').innerHTML = meta.timer ? val(h`<a href="#focus"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
-  document.title = p === 'today' ? 'First Light' : p === 'soap' ? 'SOAP | First Light' : p[0].toUpperCase() + p.slice(1) + ' | First Light';
+  $('#run').innerHTML = meta.timer ? val(h`<a href="#lock"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
+  document.title = p === 'today' || p === 'home' ? 'First Light' : p === 'lock' ? 'Locked in | First Light' : p === 'soap' ? 'SOAP | First Light' : p[0].toUpperCase() + p.slice(1) + ' | First Light';
   view.querySelectorAll('textarea').forEach(grow); refocus(view, k); T.tick();
   if (!same) { lastPage = key; }
 }
 const typing = () => { const e = document.activeElement; return e && view.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 /* background changes wait until he is not typing */
-function later() { if (typing() || dlg.open || dragging) { stale = true; return; } paint(); }
+function later() { if (typing() || dlg.open || dragging || moving) { stale = true; return; } paint(); }
 view.addEventListener('focusout', () => setTimeout(() => { if (stale && !typing() && !dlg.open) paint(); }, 0));
 dlg.addEventListener('close', () => { if (stale) paint(); });
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
@@ -693,6 +760,11 @@ wide.addEventListener('change', later);
 
 /* ================= actions ================= */
 const A = {
+  edit() { closeSheet(); ui.edit = true; if (page() !== 'home' && page() !== 'today') location.hash = 'today'; else { paint(); scrollTo(0, 0); } }, editdone() { flushLook(); ui.edit = false; paint(); toast('Saved'); },
+  lkset(e) { setLook({ [e.dataset.id]: e.dataset.v }); paint(); reSheet(); }, lkcard(e) { setCard(e.dataset.id, { color: e.dataset.v }); paint(); reSheet(); }, lkhide(e) { const k = e.dataset.id; setCard(k, { off: !look().cards[k].off }); closeSheet(); paint(); },
+  lkdoor(e) { const s = look(); setLook({ home: { ...s.home, [e.dataset.id]: { ...s.home[e.dataset.id], color: e.dataset.v } } }); paint(); reSheet(); }, lkflip() { const s = look(); setLook({ home: { ...s.home, flip: !s.home.flip } }); paint(); },
+  lktab(e) { const s = look(), k = e.dataset.id; setLook({ tabs: s.tabs.includes(k) ? s.tabs.filter(x => x !== k) : [...s.tabs.slice(0, 2), k] }); paint(); reSheet(); },
+  lkreset() { closeSheet(); undoable('Back to how it came', ['look:main'], () => drop('look:main')); },
   agnow() { AG.run(true); }, agall() { ui.agAll = true; paint(); }, agback(e) { const o = agAsk(), q = o.asks[e.dataset.id]; if (q) AG.save({ seen: o.seen, asks: { ...o.asks, [q.id]: { id: q.id, at: q.at, gone: true } } }); paint(); },
   agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
   skip(e, ev) { ev.preventDefault(); view.focus(); },
@@ -737,7 +809,7 @@ const A = {
   inopen(e) { ui.inbox = e.dataset.id; paint(); }, indrop(e) { $('#filed').hidden = true; undoable('Deleted', [e.dataset.id], () => drop(e.dataset.id)); },
   file(e) { fileAs(e.dataset.id, e.dataset.v); },
   whopick(e) { const w = SB.names().find(x => x.id === e.dataset.v); if (w) saveClientNote(e.dataset.id, w); },
-  focusone(e) { armSound(); const o = oneOf(today); T.start(+e.dataset.v || 25, o && !o.done ? o : topsOf(today).find(t => !t.done) || null); location.hash = 'focus'; },
+  focusone(e) { armSound(); const o = oneOf(today); T.start(+e.dataset.v || 25, o && !o.done ? o : topsOf(today).find(t => !t.done) || null); location.hash = 'lock'; },
   ftask(e) { ui.focusTask = e.dataset.id; paint(); }, flen(e) { ui.len = +e.dataset.v; paint(); },
   tstart(e) { armSound(); T.start(+e.dataset.v, get(e.dataset.id)); }, tpause() { T.pause(); }, tresume() { armSound(); T.resume(); }, tfinish() { T.finish(); }, tcancel() { const t = meta.timer; closeSheet(); setMeta('timer', null); paint(); toast('Discarded', 'Undo', () => { setMeta('timer', t); paint(); }); },
   exopen(e) { const l = e.dataset.id && get(e.dataset.id); startEx(l, e.dataset.v); },
@@ -752,7 +824,7 @@ const A = {
   units(e) { setCfg({ units: e.dataset.v }); paint(); },
   sbrefresh() { SB.refresh(true); }, sbforget() { SB.forget(); }, sblocal() { SB.link({ mode: 'local' }); },
   afterdone(e) { closeSheet(); if (get(e.dataset.id)) edit(e.dataset.id, { done: true, doneAt: Date.now() }); paint(); toast('Done. Nice work.', 'See today', () => { location.hash = 'today'; }); },
-  again(e) { closeSheet(); armSound(); T.start(+e.dataset.v, get(e.dataset.id)); location.hash = 'focus'; }, rest(e) { closeSheet(); armSound(); T.rest(+e.dataset.v); location.hash = 'focus'; },
+  again(e) { closeSheet(); armSound(); T.start(+e.dataset.v, get(e.dataset.id)); location.hash = 'lock'; }, rest(e) { closeSheet(); armSound(); T.rest(+e.dataset.v); location.hash = 'lock'; },
   noinstall() { setMeta('noInstall', true); closeSheet(); paint(); }, mhide() { setMeta('moneyHide', !meta.moneyHide); paint(); },
   billpaid(e) { const id = 'paid:' + e.dataset.date + ':' + e.dataset.id, b = get(e.dataset.id); if (get(id)) drop(id); else if (b) put({ id, kind: 'paid', date: e.dataset.date, paidOn: today, billId: b.id, title: b.title, amount: b.amount }); paint(); },
   async pair() { const y = meta.sync, link = location.origin + location.pathname + '#connect/' + encodeURIComponent(y.url.replace(/^https:\/\//, '')) + '/' + y.code; if (matchMedia('(pointer:coarse)').matches && navigator.share) { try { await navigator.share({ title: 'First Light setup link', text: link }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(link); toast('Setup link copied. Paste it under Sync on your other device.'); } catch (e) { ui.code = true; paint(); toast('Copy the code below instead.'); } },
@@ -899,6 +971,30 @@ document.addEventListener('pointermove', e => { if (!dragging) return; const { l
 const endDrag = () => { if (!dragging) return; const d = dragging; dragging = null; d.li.classList.remove('drag'); if (d.moved) { const vis = [...d.list.querySelectorAll('[data-row]')].map(r => r.dataset.row), rest = topsOf(today).map(t => t.id).filter(i => !vis.includes(i)); setOrder([...vis, ...rest]); paint(); } };
 document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
 
+/* moving whole cards while editing */
+let moving = null;
+document.addEventListener('pointerdown', e => { const g = e.target.closest('[data-cardgrip]'); if (!g || e.button > 0) return; e.preventDefault(); moving = { el: g.closest('.cd'), moved: false }; try { g.setPointerCapture(e.pointerId); } catch (x) {} moving.el.classList.add('drag'); });
+document.addEventListener('pointermove', e => {
+  if (!moving) return; const { el } = moving, cols = [...view.querySelectorAll('[data-side]')], col = cols.find(c => { const b = c.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right; }) || el.parentNode;
+  const next = [...col.querySelectorAll('.cd')].filter(c => c !== el).find(c => { const b = c.getBoundingClientRect(); return e.clientY < b.top + Math.min(b.height / 2, 90); }) || null;
+  if (el.parentNode !== col || el.nextElementSibling !== next) { col.insertBefore(el, next); moving.moved = true; }
+  if (e.clientY < 90) scrollBy(0, -14); else if (e.clientY > innerHeight - 130) scrollBy(0, 14);
+});
+const saveOrder = () => { const s = look(), cards = { ...s.cards }, seen = []; view.querySelectorAll('[data-side]').forEach(c => c.querySelectorAll('.cd').forEach(x => { const k = x.dataset.card; seen.push(k); if (c.dataset.side) cards[k] = { ...cards[k], side: c.dataset.side }; })); setLook({ order: seen, cards }); };
+const endMove = () => { if (!moving) return; const m = moving; moving = null; m.el.classList.remove('drag'); if (m.moved) { saveOrder(); paint(); } };
+document.addEventListener('pointerup', endMove); document.addEventListener('pointercancel', endMove);
+document.addEventListener('keydown', e => {
+  const g = e.target.closest && e.target.closest('[data-cardgrip]'); if (!g || !/^Arrow/.test(e.key)) return; e.preventDefault(); const el = g.closest('.cd'), col = el.parentNode, k = g.dataset.cardgrip;
+  if (e.key === 'ArrowUp' && el.previousElementSibling) col.insertBefore(el, el.previousElementSibling); else if (e.key === 'ArrowDown' && el.nextElementSibling) col.insertBefore(el.nextElementSibling, el);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const to = view.querySelector('[data-side=' + (e.key === 'ArrowLeft' ? 'l' : 'r') + ']'); if (!to || to === col) return; to.append(el); } else return;
+  saveOrder(); paint(); const b = view.querySelector('[data-cardgrip="' + k + '"]'); if (b) b.focus();
+});
+/* names and colors typed while editing save as he types; the page behind catches up when he stops */
+let lookT = 0, lookP = null;
+function flushLook() { clearTimeout(lookT); const t = lookP; lookP = null; if (!t) return; const s = look(), v = t.value.trim(), { lk, id, p } = t.dataset; if (lk === 'card') { if (s.cards[id].name !== v) setCard(id, { name: v }); } else if (lk === 'accent') setLook({ accent: t.value }); else if (lk === 'line') setLook({ home: { ...s.home, line: v } }); else setLook({ home: { ...s.home, [id]: { ...s.home[id], [p]: v } } }); if (dlg.open) paint(); }
+document.addEventListener('input', e => { const t = e.target; if (!t.dataset || !t.dataset.lk) return; if (lookP && lookP !== t) flushLook(); lookP = t; clearTimeout(lookT); lookT = setTimeout(flushLook, 350); });
+document.addEventListener('focusout', e => { if (e.target === lookP) flushLook(); }); dlg.addEventListener('close', flushLook, true); window.addEventListener('pagehide', flushLook);
+
 /* text that saves itself */
 const pend = new Map(); let pendT = 0;
 function autosave(el) {
@@ -928,7 +1024,7 @@ function capture() {
   const now = Date.now(), l = write(lines.map((text, i) => ({ id: 'inbox:' + uid(), kind: 'inbox', text: text.slice(0, 2000), at: now + lines.length - i })));
   cap.value = ''; LS.del('draft'); grow(cap); capHint(); cap.blur(); document.body.classList.remove('capping'); ui.inbox = 0;
   const f = $('#filed');
-  if (page() === 'focus') toast('Parked in your Inbox. Back to it.');
+  if (page() === 'focus' || page() === 'lock') toast('Parked in your Inbox. Back to it.');
   else if (l.length === 1 && page() !== 'inbox') { const p = read(l[0].text); f.innerHTML = val(h`<div class="filedtop"><span>In your Inbox. Turn it into</span><button type="button" class="ib" data-a="filedx" aria-label="Leave it in the Inbox">${ic('close')}</button></div>${fileButtons(l[0].id, p)}`); f.hidden = false; clearTimeout(capture.t); capture.t = setTimeout(() => { if (!f.contains(document.activeElement)) f.hidden = true; }, 12000); }
   else if (l.length > 1) toast(l.length + ' lines saved to your Inbox');
   paint();
@@ -1104,7 +1200,7 @@ view.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.
 /* ================= clock, wake-ups, updates ================= */
 function wake() { const d = C.today(); if (d !== today) { today = d; ui.fullDay = ui.moreTops = false; flush(); paychecks(); if (typing() || dlg.open) stale = true; else paint(); SB.maybe(); } T.tick(); }
 let minute = '';
-setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (page() === 'today' && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) { SB.maybe(); AG.maybe(); } } } }, 1000);
+setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (['home', 'today', 'lock'].includes(page()) && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) { SB.maybe(); AG.maybe(); } } } }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { wake(); Sync.run(); SB.maybe(); AG.maybe(); checkUpdate(); } });
 window.addEventListener('pagehide', flush); window.addEventListener('pageshow', e => { if (e.persisted) { wake(); paint(); } });
 window.addEventListener('focus', () => { if (!meta.sync || Date.now() - (meta.sync.at || 0) > 15000) Sync.run(); });

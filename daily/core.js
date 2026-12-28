@@ -1,5 +1,5 @@
 /* First Light core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.6.0 */
+   No DOM in this file. daily-version: 2027.7.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -157,7 +157,7 @@ C.KINDS = {
   vote: { date: D, identityId: S, inc: N }, bump: { date: D, identityId: S, n: N },
   plan: { date: D, block: S, then: S },
   money: { amount: N, every: S, anchor: D, since: D }, income: { date: D, amount: N, note: S, pay: B }, spend: { date: D, amount: N, cat: S, note: S, at: N },
-  bill: { title: S, date: D, amount: N, repeat: S }, paid: { date: D, paidOn: D, billId: S, title: S, amount: N }, pot: { title: S, target: N, by: D, order: N }, potlog: { date: D, potId: S, amount: N, at: N }, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
+  bill: { title: S, date: D, amount: N, repeat: S }, paid: { date: D, paidOn: D, billId: S, title: S, amount: N }, pot: { title: S, target: N, by: D, order: N }, potlog: { date: D, potId: S, amount: N, at: N }, look: {}, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
 };
 const okType = (t, v) => t === S ? typeof v === 'string' : t === N ? typeof v === 'number' && isFinite(v) : t === B ? typeof v === 'boolean' : t === A ? Array.isArray(v) : v === '' || C.isDate(v);
 C.known = k => Object.prototype.hasOwnProperty.call(C.KINDS, k);
