@@ -699,7 +699,7 @@ const settingsPanel=document.getElementById('prog-settings');if(settingsPanel)se
 function toggleProgSettings(){const p=document.getElementById('prog-settings');p.style.display=p.style.display==='none'?'block':'none';}
 function toggleEquip(name,el){if(_progEquip.includes(name)){_progEquip=_progEquip.filter(e=>e!==name);el.classList.remove('on');}else{_progEquip.push(name);el.classList.add('on');}S.progEquip=_progEquip;save();}
 function renderProgramList(){const wrap=document.getElementById('prog-list'),keys=Object.keys(S.programs||{});if(!keys.length){wrap.innerHTML='<div class="empty"><div class="ei">&#128203;</div>No programs yet.</div>';return;}wrap.innerHTML=keys.map(id=>{const p=S.programs[id];return'<div class="ath-card" onclick="showProgDetail(\''+id+'\')"><div class="ath-av">'+(p.athName||'?')[0]+'</div><div style="flex:1;"><div style="font-family:var(--disp);font-size:15px;">'+(p.athName||'Program')+'</div><div class="muted">'+(p.weeks||6)+'-week &middot; '+(p.phase||p.goal||'')+'</div></div><button class="btn btn-sm btn-danger" onclick="event.stopPropagation();delProgram(\''+id+'\')">&#10005;</button></div>';}).join('');}
-const COACHING_BIBLE='METHODOLOGY (apply to every program):\n1. CAL DIETZ TRIPHASIC: Eccentric block (wks 1-3): 3-5sec lowering, 65-78% 1RM, 3-5x4-6. Isometric block: 2-3sec pause at sticking point, 75-85% 1RM. Concentric/speed block: explosive 1-0-X, 80-92%. Each block has its own tempo.\n2. LES SPELLMAN SPEED: Force-velocity profile athlete. Acceleration (0-10yd): horizontal force, positive shin angle, GCT 0.14-0.18s. Max velocity: vertical force, front-side mechanics, GCT 0.08-0.11s. Drill hierarchy: A-march > A-skip > A-run > wickets > flying sprints. Speed work:rest = 1:10-1:20.\n3. STU McMILLAN ALTIS: 4 Functional Anchor Points for acceleration: (1) stance leg forcefully extended, (2) swing-leg thigh flexed forward+up, (3) swing ankle dorsiflexed, (4) arms counterbalancing. Cues: "drive the thigh", "push the ground away", "elbow to hip". One cue per session max.\n4. VALD INTERPRETATION: Drop Jump RSI: <0.9 deficit, 0.9-1.4 developing, >1.4 elite. Asymmetry >10% = priority, 5-10% = monitor, <5% = ok. Always start WEAK limb first. SL jump power asym = Bulgarian split squat, SL RDL, step-up. SL hop RSI asym = pogo hops, SL drop jump, ankle ISO.\n5. TENDON PROTOCOLS (Reilly/Sterling): Heavy slow resistance 3x15 @ 70% to 3x8 @ 85% over 6wks. Isometric: 5x45s @ 70% MVC. Eccentric: 3x15 SL declines 3sec down. Always include in youth female programs.\n6. SPORT RULES: Lacrosse = rotational power, COD, unilateral. Soccer = bilateral power, eccentric hamstring, aerobic. Youth female = ACL prevention mandatory (Nordic, hip abductor, glute med every session). In-season: cut volume 40%, keep intensity.';
+const COACHING_BIBLE='METHODOLOGY (apply to every program):\n1. CAL DIETZ TRIPHASIC: Plan backward from the season: peak last 2-3 wks (25-50%, timed sets), power 3-4 wks (55-75%, 4-5x3), strength before that as ECC then ISO then CON, about 2 wks each. ECC: 5-0-X, 65-80%, 3x4-5, ONE slow lift per session, first in strength, never above 85%. ISO: drop in fast, stop hard, 1-3-X, 70-80%, 3-4x3-4. CON: 1-0-X, 80-87%, max 3 reps a set, singles above 85%. Every slow or paused rep finishes with an explosive drive, and is spotted. Put ECC and ISO on squats and split squats, not deadlifts or trap bar. 2x/week: day 1 block tempo, day 2 heavier and reactive with no slow or paused work. Never tempo work within 48 h of a game or in season; in season 2 short lifts at most, no added volume. Under 1 year of lifting: normal tempo base first. End a lift or sprint when speed drops 3% (trains again next day), 4-5% (48 h) or 6-7% (72 h). French contrast (power block only): heavy lift 1-3 reps, jump 3-4, loaded jump 3-4 at 30%, fast or assisted jump 4; 2-3 rounds. Use RPE or bar speed when there is no tested max.\n2. LES SPELLMAN SPEED: Force-velocity profile athlete. Acceleration (0-10yd): horizontal force, positive shin angle, GCT 0.14-0.18s. Max velocity: vertical force, front-side mechanics, GCT 0.08-0.11s. Drill hierarchy: A-march > A-skip > A-run > wickets > flying sprints. Speed work:rest = 1:10-1:20.\n3. STU McMILLAN ALTIS: 4 Functional Anchor Points for acceleration: (1) stance leg forcefully extended, (2) swing-leg thigh flexed forward+up, (3) swing ankle dorsiflexed, (4) arms counterbalancing. Cues: "drive the thigh", "push the ground away", "elbow to hip". One cue per session max.\n4. VALD INTERPRETATION: Drop Jump RSI: <0.9 deficit, 0.9-1.4 developing, >1.4 elite. Asymmetry >10% = priority, 5-10% = monitor, <5% = ok. Always start WEAK limb first. SL jump power asym = Bulgarian split squat, SL RDL, step-up. SL hop RSI asym = pogo hops, SL drop jump, ankle ISO.\n5. TENDON PROTOCOLS (Reilly/Sterling): Heavy slow resistance 3x15 @ 70% to 3x8 @ 85% over 6wks. Isometric: 5x45s @ 70% MVC. Eccentric: 3x15 SL declines 3sec down. Always include in youth female programs.\n6. SPORT RULES: Lacrosse = rotational power, COD, unilateral. Soccer = bilateral power, eccentric hamstring, aerobic. Youth female = ACL prevention mandatory (Nordic, hip abductor, glute med every session). In-season: cut volume 40%, keep intensity.';
 
 // ── WEEK-BY-WEEK GENERATOR ─────────────────────────────────────────────────
 // Each call = 1 week only (~1200 tokens max). Never truncates.
@@ -23775,6 +23775,116 @@ N.run=function(){
   if(tick>6)try{N.settle();}catch(e){}
 };
 let k=0;const t=setInterval(()=>{try{N.run();}catch(e){console.warn('[NOWD]',e);}if(++k>32)clearInterval(t);},2000);
+})();
+</script>
+<script data-src="tri-dropin.js">
+/* tri-dropin.js v1.0 (Dec 28 2026): TRIPHASIC PLANNER, from Austin's copy of the Dietz and Peterson book, reworded and fitted to 1-3x a week.
+   Pick how many weeks to the season and it lays the blocks out backward from day one. The builder's rules live in COACHING_BIBLE. */
+(function(){
+'use strict';
+if(window.TRI)return;
+const T=window.TRI={ver:'1.0'};
+T.B={
+  ecc:{n:'Eccentric',load:'65 to 80%',rpe:'RPE 6 to 7',tempo:'5-0-X',sets:'3 × 4 to 5',pair:'Low box jump, 3 reps',w:'Slow down, fast up. One slow lift per session, first in strength.'},
+  iso:{n:'Isometric',load:'70 to 80%',rpe:'RPE 7',tempo:'1-3-X',sets:'3 to 4 × 3 to 4',pair:'Paused jump, 3 reps',w:'Drop in fast, stop hard, hold, explode.'},
+  con:{n:'Concentric',load:'80 to 87%',rpe:'RPE 8',tempo:'1-0-X',sets:'4 to 5 × 1 to 3',pair:'Hurdle hop or depth jump, 3 reps',w:'Never more than 3 reps a set. Singles above 85%.'},
+  pow:{n:'Power',load:'55 to 75%',rpe:'Fast bar',tempo:'X',sets:'4 to 5 × 3',pair:'French contrast',w:'Stop the lift when bar speed drops 5%.'},
+  peak:{n:'Peak',load:'25 to 50%',rpe:'Light, max speed',tempo:'X',sets:'2 to 3 × 7 to 10 s',pair:'Band-assisted or light jumps',w:'Same load each week. Beat last week’s reps in the same time.'}};
+/* weeks to the season -> blocks in order. Short on time, the heavy end goes first, because the fast end is what shows up in games */
+T.plan=function(w){
+  w=Math.max(1,Math.min(24,Math.round(w)||0));const out=[],add=(k,n)=>{if(n>0)out.push([k,n]);};
+  if(w<=2)add('peak',w);
+  else if(w<=6){add('pow',w-2);add('peak',2);}
+  else{const peak=w>=11?3:2,pow=w>=11?4:3;let s=w-peak-pow;
+    if(s===2){add('ecc',1);add('iso',1);}else if(s===3){add('ecc',1);add('iso',1);add('con',1);}
+    else{const extra=Math.max(0,s-9);s-=extra;const e=Math.ceil(s/3),i=Math.ceil((s-e)/2);if(extra)out.push(['base',extra]);add('ecc',e);add('iso',i);add('con',s-e-i);}
+    add('pow',pow);add('peak',peak);}
+  return out;
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+T.weeks=10;T.freq=2;
+T.paint=function(){
+  const el=document.getElementById('tri-out');if(!el)return;let at=1;
+  el.innerHTML='<div class="tri-s"><table><thead><tr><th>Weeks</th><th>Block</th><th>Load</th><th>Tempo</th><th>Sets × reps</th><th>Pair with</th></tr></thead><tbody>'+T.plan(T.weeks).map(([k,n])=>{const a=at;at+=n;const wk=n>1?a+' to '+(at-1):a;
+    if(k==='base')return'<tr><td>'+wk+'</td><td><b>Base</b></td><td>RPE 6 to 7</td><td>Normal</td><td>3 × 6 to 8</td><td>Landings</td></tr>';
+    const b=T.B[k];return'<tr><td>'+wk+'</td><td><b>'+b.n+'</b></td><td>'+b.load+'<small>'+b.rpe+'</small></td><td>'+b.tempo+'</td><td>'+b.sets+'</td><td>'+b.pair+'</td></tr><tr class="tri-n"><td></td><td colspan="5">'+esc(b.w)+'</td></tr>';}).join('')+'</tbody></table></div>'
+    +'<p class="tri-p">'+(T.freq===1?'<b>1x a week:</b> do the block’s lift that day. One slow or paused lift is enough.':T.freq===2?'<b>2x a week:</b> day 1 uses the block’s tempo. Day 2 is heavier and fast, with no slow or paused work.':'<b>3x a week:</b> day 1 block tempo, day 2 heavy and fast, day 3 lighter with the block tempo. Never two hard days in a row.')+'</p>';
+  document.querySelectorAll('#tri [data-f]').forEach(b=>{const on=+b.dataset.f===T.freq;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+};
+const CSS='#tri{font:400 16px/1.5 var(--gl-disp,-apple-system),system-ui,sans-serif;color:var(--text)}#tri *{letter-spacing:normal;box-sizing:border-box}#tri h3{font-weight:600;font-size:19px;margin:24px 0 8px;color:var(--text)}#tri .tri-c{display:flex;flex-wrap:wrap;gap:16px;align-items:end}#tri .tri-c label,html body #tri label{display:block;font:400 14px/1.4 var(--gl-disp,-apple-system),system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;color:var(--text2)}#tri input{display:block;width:110px;min-height:46px;font-size:18px;margin-top:4px;padding:8px 12px;border-radius:12px}#tri button{font:600 15px/1 inherit;font-family:inherit;min-height:46px;min-width:58px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--text);cursor:pointer}#tri button.on{background:#f4f1ea;color:#14201b}#tri .tri-s{overflow-x:auto;margin-top:16px}#tri table{width:100%;min-width:620px;border-collapse:collapse}#tri th{font-size:13px;text-align:left;color:var(--text2);font-weight:400;text-transform:none;padding:6px 12px 6px 0}#tri td{padding:12px 12px 4px 0;font-size:15px;vertical-align:top;border-top:1px solid rgba(255,255,255,.14);color:var(--text)}#tri tr.tri-n td{border:0;padding:0 12px 12px 0;color:var(--text2);font-size:14px}#tri small{display:block;font-size:13px;color:var(--text2)}#tri .tri-p{margin:14px 0 0}#tri ul{margin:0;padding:0;list-style:none}#tri li{padding:10px 0;border-top:1px solid rgba(255,255,255,.14)}';
+T.mount=function(){
+  const box=document.getElementById('pages');if(!box||typeof pageInits!=='object')return false;if(document.getElementById('pg-tri'))return true;
+  const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+  const pg=document.createElement('div');pg.className='page';pg.id='pg-tri';
+  pg.innerHTML='<div class="ph"><div><div class="ph-title">Triphasic planner</div></div></div><div id="tri" class="card"><div class="tri-c"><label>Weeks to the season<input id="tri-w" type="number" inputmode="numeric" min="1" max="24" value="10"></label><div role="group" aria-label="Sessions a week"><span style="display:block;font-size:14px;color:var(--text2);margin-bottom:4px">Sessions a week</span>'+[1,2,3].map(n=>'<button type="button" data-f="'+n+'">'+n+'x</button>').join(' ')+'</div></div><div id="tri-out"></div>'
+    +'<h3>Before you start</h3><ul><li><b>Put the tempo on a squat or split squat.</b> The book skips deadlifts for slow and paused work because there is no lowering to rebound from. Keep the trap bar for concentric and power weeks.</li><li><b>New lifters get a base first.</b> Under a year of lifting, stay on normal tempo with good positions.</li><li><b>Spot every slow or paused set.</b> Nothing slow above 85%.</li><li><b>No slow lowering in season,</b> and none within 48 hours of a game.</li><li><b>In season:</b> two short lifts at most, no added volume or conditioning. Practice is the volume.</li></ul>'
+    +'<h3>French contrast, for power weeks</h3><ul><li><b>1.</b> Heavy lift, 1 to 3 reps at 80 to 85%</li><li><b>2.</b> Bodyweight jump, 3 to 4 reps</li><li><b>3.</b> Loaded jump, 3 to 4 reps at about 30%</li><li><b>4.</b> Fast or band-assisted jump, 4 reps</li><li>About 20 seconds between exercises, 3 to 4 minutes between rounds, 2 to 3 rounds.</li></ul>'
+    +'<h3>When to end a lift or sprint</h3><ul><li><b>Trains again tomorrow:</b> stop at a 3% drop from today’s best.</li><li><b>Two days off:</b> 4 to 5%.</li><li><b>Three days off:</b> 6 to 7%.</li></ul></div>';
+  box.appendChild(pg);
+  pg.addEventListener('input',e=>{if(e.target.id==='tri-w'&&+e.target.value>0){T.weeks=+e.target.value;T.paint();}});
+  pg.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){T.freq=+b.dataset.f;T.paint();}});
+  pageInits.tri=T.paint;T.paint();
+  if(window.CRX&&CRX.openMenu&&!CRX.openMenu.__tri){const prev=CRX.openMenu,f=function(){const r=prev.apply(this,arguments),m=document.querySelectorAll('#crx-menu .crx-mh');if(m.length&&!document.getElementById('tri-link')){const b=document.createElement('button');b.type='button';b.id='tri-link';b.innerHTML='<span>Triphasic planner</span><small>Blocks to the season</small>';b.onclick=()=>{CRX.closeMenu();go('tri');};let x=m[0];while(x.nextElementSibling&&x.nextElementSibling.tagName==='BUTTON'&&/Form check/.test(x.nextElementSibling.textContent))x=x.nextElementSibling;x.after(b);}return r;};f.__tri=true;f.__fc=prev.__fc;CRX.openMenu=f;}
+  return true;
+};
+(function boot(n){let ok=false;try{ok=!!window.CRX&&!!CRX.openMenu&&T.mount();}catch(e){console.warn('[TRI]',e);}if(!ok&&n<60)setTimeout(()=>boot(n+1),300);})(0);
+})();
+</script>
+<script data-src="report-dropin.js">
+/* report-dropin.js v1.0 (Dec 28 2026): ONE-PAGE FORM REPORT for a family or an athlete, from a form check.
+   Opens only after Austin makes his own call. He edits the words, then shares one letter-size picture (it prints on one page).
+   No score on it: the scan's numbers have not been checked against his eye yet. */
+(function(){
+'use strict';
+if(window.FR)return;
+const R=window.FR={ver:'1.0',c:null,imgs:[]}, $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DR={squat:['Goblet Squat, 3 s down, 1 s pause: 3 × 5, light','Box Squat to Parallel: 3 × 5, light','Front Plank: 3 × 20 s'],split_squat:['Split Squat Hold, bottom: 3 × 20 s each side','Split Squat, 3 s down: 3 × 5 each side, bodyweight','Side Plank: 2 × 20 s each side'],trap_bar:['Trap Bar Hold at the Start: 3 × 10 s, light','Hip Hinge with Dowel: 2 × 8','Trap Bar Deadlift, 3 s down: 3 × 4, light'],rdl:['Hip Hinge with Dowel: 2 × 8','RDL, 3 s down: 3 × 5, light','Hip Bridge Hold: 3 × 20 s'],push_press:['Dip and Hold: 3 × 5, empty bar','Half-Kneeling Press: 2 × 8 each side, light','Dead Bug: 2 × 6 each side'],strict_press:['Half-Kneeling Press: 2 × 8 each side, light','Dead Bug: 2 × 6 each side','Wall Slide: 2 × 8'],pushup:['Hands-Elevated Push-Up, 3 s down: 3 × 6','Front Plank: 3 × 20 s','Push-Up Top Hold: 3 × 10 s']};
+const HEEL='Ankle Rock, knee to wall: 2 × 10 each side';
+const POINT={good:'Good form. Keep building on it.',close:'Almost there. One thing to tighten up.',fix:'One main thing to work on.'};
+const readDB=id=>new Promise(ok=>{const r=indexedDB.open('fct_form',1);r.onerror=()=>ok(null);r.onsuccess=()=>{try{const g=r.result.transaction('pic','readonly').objectStore('pic').get(id);g.onsuccess=()=>ok(g.result||null);g.onerror=()=>ok(null);}catch(e){ok(null);}};});
+R.draft=function(c){
+  const v=c.coach&&c.coach.v||c.verdict,note=(c.coach&&c.coach.note||'').trim(),f=(c.fixes||[]).concat(c.ai&&c.ai.fixes||[]),ok=(c.rows||[]).filter(r=>r.overall==='target').slice(0,2).map(r=>String(r.label).replace(/\s*\(.*?\)/,'').toLowerCase());
+  const good=ok.length?'What looked good: '+ok.join(' and ')+'.':'';
+  let d=(DR[c.lift]||[]).slice();if((c.rows||[]).some(r=>/heel/i.test(r.label)&&r.overall==='error'))d=[HEEL].concat(d).slice(0,3);
+  return{saw:[note,v!=='good'&&f[0]&&!note?f[0].head+'.':'',good].filter(Boolean).join(' ')||POINT[v]||'',why:v==='good'?'Clean positions let us add load and speed safely.':f[0]?f[0].body:'',next:c.coach&&c.coach.rep&&c.coach.rep.next||d.join('\n')};
+};
+R.open=async function(id){
+  const c=S.formChecks&&S.formChecks[id];if(!c)return;if(!(c.coach&&c.coach.v)){if(typeof toast==='function')toast('Make your call first, then the report');return;}
+  R.c=c;const p=await readDB(id);R.imgs=p?[p.marked||p.raw[0]].concat(p.raw.slice(p.marked?1:1,3)).filter(Boolean):[];
+  const d=Object.assign(R.draft(c),c.coach.rep||{});let o=$('fr');if(!o){o=document.createElement('div');o.id='fr';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Form report');document.body.appendChild(o);o.addEventListener('input',()=>{clearTimeout(R.t);R.t=setTimeout(R.draw,250);});}
+  o.innerHTML='<div class="fr-b"><div class="fr-h"><b>Report for '+esc(c.athName)+'</b><button type="button" onclick="FR.close()">Close</button></div><div class="fr-g"><div><label>What I saw<textarea id="fr-saw" rows="4" maxlength="420">'+esc(d.saw)+'</textarea></label><label>Why it matters<textarea id="fr-why" rows="4" maxlength="420">'+esc(d.why)+'</textarea></label><label>Next week, one per line<textarea id="fr-next" rows="4" maxlength="330">'+esc(d.next)+'</textarea></label><div class="fr-a"><button type="button" class="go" id="fr-go" onclick="FR.share()">Share or print</button></div><p>'+(R.imgs.length?'':'The picture is on the device that scanned it, so this copy has no photo. ')+'Read it over before you send it. It goes only where you share it.</p></div><canvas id="fr-cv" width="1275" height="1650" role="img" aria-label="Report preview"></canvas></div></div>';
+  o.hidden=false;R.prev=document.activeElement;$('fr-saw').focus();await R.draw();
+};
+R.close=function(){R.keep();const o=$('fr');if(o)o.hidden=true;try{R.prev&&R.prev.focus();}catch(e){}};
+R.vals=()=>({saw:$('fr-saw').value.trim(),why:$('fr-why').value.trim(),next:$('fr-next').value.trim()});
+R.keep=function(){const c=R.c;if(!c||!$('fr-saw'))return;const v=R.vals();if(JSON.stringify(v)!==JSON.stringify(c.coach.rep||{})){c.coach={...c.coach,rep:v};try{save();}catch(e){}}};
+const im=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});
+R.draw=async function(){
+  const cv=$('fr-cv');if(!cv||!R.c)return;const x=cv.getContext('2d'),c=R.c,v=R.vals(),W=1275,H=1650,M=90,F='-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';const pics=(await Promise.all(R.imgs.map(im))).filter(Boolean);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';x.fillStyle='#14201b';x.font='700 30px '+F;x.fillText('FitClub CT',M,96);x.font='400 26px '+F;x.fillStyle='#56635d';x.textAlign='right';
+  const p=String(c.date).split('-').map(Number);x.fillText(new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}),W-M,96);x.textAlign='left';
+  x.fillStyle='#14201b';x.font='700 62px '+F;x.fillText(c.athName||'Athlete',M,190,W-2*M);x.font='400 34px '+F;x.fillStyle='#56635d';x.fillText(c.ex,M,240,W-2*M);
+  let y=280;const ph=pics.length?620:0;
+  if(ph){const main=pics.length>1?690:W-2*M,fit=(i,X,Y,w,h)=>{x.fillStyle='#eef1ef';x.fillRect(X,Y,w,h);const k=Math.min(w/i.width,h/i.height),a=i.width*k,b=i.height*k;x.drawImage(i,X+(w-a)/2,Y+(h-b)/2,a,b);};fit(pics[0],M,y,main,ph);if(pics.length>1){const w=W-2*M-main-20,h=pics.length>2?(ph-20)/2:ph;pics.slice(1,3).forEach((i,n)=>fit(i,M+main+20,y+n*(h+20),w,h));}y+=ph+64;}else y+=40;
+  R.over=false;const foot=H-110;
+  const wrap=(t,w)=>{const o=[];String(t).split('\n').forEach(l=>{let s='';l.split(/\s+/).filter(Boolean).forEach(q=>{if(x.measureText(s?s+' '+q:q).width>w&&s){o.push(s);s=q;}else s=s?s+' '+q:q;});if(s)o.push(s);});return o;};
+  const sec=(h,t,list)=>{if(!t)return;x.fillStyle='#14201b';x.font='700 36px '+F;x.fillText(h,M,y);y+=46;x.font='400 30px '+F;x.fillStyle='#26332d';(list?t.split('\n').filter(Boolean):[t]).forEach((q,n)=>{wrap(q,W-2*M-(list?46:0)).forEach((l,i)=>{if(y>foot-20){R.over=true;return;}if(list&&!i){x.font='700 30px '+F;x.fillText((n+1)+'.',M,y);x.font='400 30px '+F;}x.fillText(l,M+(list?46:0),y);y+=41;});});y+=34;};
+  sec('What I saw',v.saw);sec('Why it matters',v.why);sec('Next week',v.next,true);
+  x.fillStyle='#14201b';x.fillRect(M,foot,W-2*M,2);x.font='600 27px '+F;x.fillText('Coach Austin C., ATC · Head Coach, FitClub CT',M,foot+48);
+  const b=$('fr-go');if(b){b.disabled=R.over;b.textContent=R.over?'Too long, cut a few words':'Share or print';}
+};
+R.share=async function(){
+  await R.draw();if(R.over)return;R.keep();const cv=$('fr-cv'),c=R.c,name=((c.athName||'Athlete')+' '+c.ex+' '+c.date).replace(/[^\p{L}\p{N} ._-]/gu,'')+'.png',b=await new Promise(ok=>cv.toBlob(ok,'image/png')),f=new File([b],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});}catch(e){}return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
+};
+const CSS='#fr{position:fixed;inset:0;z-index:100000;background:#0b110e;overflow:auto;-webkit-overflow-scrolling:touch;font:400 16px/1.5 -apple-system,system-ui,sans-serif;color:#f4f1ea}#fr[hidden]{display:none}#fr *{box-sizing:border-box;letter-spacing:normal}#fr .fr-b{max-width:1080px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px max(30px,env(safe-area-inset-bottom))}#fr .fr-h{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:21px;margin-bottom:16px}#fr .fr-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}#fr canvas{width:100%;height:auto;border-radius:6px;background:#fff}html body #fr label{display:block;font:400 15px/1.4 -apple-system,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;color:#c5cec9;margin-bottom:14px}#fr textarea{width:100%;margin-top:4px;padding:11px 13px;font:inherit;font-size:16px;border-radius:12px;border:1px solid #ffffff2e;background:#ffffff12;color:#f4f1ea}#fr button{font:600 16px/1 inherit;font-family:inherit;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid #ffffff2e;background:transparent;color:#f4f1ea}#fr button.go{background:#f4f1ea;color:#14201b}#fr button:disabled{opacity:.6}#fr p{color:#c5cec9;font-size:15px}@media(max-width:760px){#fr .fr-g{grid-template-columns:1fr}}';
+function install(){
+  if(!window.FC||!FC.paintList||!$('fc-list'))return false;const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+  const old=FC.paintList;FC.paintList=function(){const r=old.apply(this,arguments);document.querySelectorAll('#fc-list .fc-call').forEach(d=>{const m=d.querySelector('[id^="fcn-"]'),id=m&&m.id.slice(4),c=id&&S.formChecks[id];if(!c||d.querySelector('.fr-open'))return;const b=document.createElement('button');b.type='button';b.className='fr-open'+(c.coach&&c.coach.v?' fc-go':'');b.textContent='Make report';b.onclick=()=>R.open(id);const a=[...d.querySelectorAll('.fc-acts')].pop();a.insertBefore(b,a.firstChild);});return r;};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('fr')&&!$('fr').hidden)R.close();});FC.paintList();return true;
+}
+(function boot(n){let ok=false;try{ok=install();}catch(e){console.warn('[FR]',e);}if(!ok&&n<80)setTimeout(()=>boot(n+1),300);})(0);
 })();
 </script>
 <script data-src="savesafe-dropin.js">
