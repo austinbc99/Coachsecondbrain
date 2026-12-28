@@ -23601,6 +23601,8 @@ function install(){
   if(!mount())return false;
   pageInits.form=()=>{FC.paintQ();FC.paintList();};
   nav();let k=0;const again=setInterval(()=>{nav();if(++k>20)clearInterval(again);},700);
+  /* the app opens on the last page used, which can be this one, before it exists: show it now, never a blank screen */
+  if(S.page==='form'&&!$('pg-form').classList.contains('active')||!document.querySelector('#pages .page.active'))try{go(document.getElementById('pg-'+S.page)?S.page:'today');}catch(e){}
   /* First Light opens this page with ?open=form. Hold it there while the app finishes starting, unless he taps away */
   if(/[?&]open=form\b/.test(location.search)){let mineNow=true,n=0;const off=()=>{mineNow=false;};document.addEventListener('pointerdown',off,{once:true,capture:true});const who=new URLSearchParams(location.search).get('who');if(who&&ath(who))try{localStorage.setItem('fc_last',JSON.stringify({athId:who}));}catch(e){}try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
     (function hold(){if(!mineNow)return;if(S.page!=='form'||!$('pg-form').classList.contains('active'))try{go('form');}catch(e){}if(++n<16)setTimeout(hold,500);})();}
