@@ -1,5 +1,5 @@
 /* First Light core: dates, text parsing, repeats, merge, sync safety, Second Brain reading.
-   No DOM in this file. daily-version: 2027.8.0 */
+   No DOM in this file. daily-version: 2027.9.0 */
 (function (root) {
 'use strict';
 const C = {};
@@ -145,7 +145,7 @@ C.ics = function (ev, now) {
 /* ---------- records: checking and merging ---------- */
 const S = 's', D = 'd', N = 'n', B = 'b', A = 'a';
 C.KINDS = {
-  task: { title: S, date: D, slot: S, order: N, done: B, doneAt: N, goalId: S, week: D, moves: A, past: B },
+  task: { title: S, date: D, slot: S, order: N, done: B, doneAt: N, goalId: S, week: D, moves: A, past: B, noteId: S },
   event: { title: S, date: D, time: S, end: S, repeat: S, until: D, notes: S, skip: A },
   inbox: { text: S, at: N }, goal: { title: S, quarter: S, next: S, done: B, order: N },
   day: { date: D, type: S }, daytype: { n: N, focus: N, who: B }, ritual: { name: S, types: A, order: N }, tick: { date: D, ritualId: S },
@@ -157,7 +157,7 @@ C.KINDS = {
   vote: { date: D, identityId: S, inc: N }, bump: { date: D, identityId: S, n: N },
   plan: { date: D, block: S, then: S },
   money: { amount: N, every: S, anchor: D, since: D }, income: { date: D, amount: N, note: S, pay: B }, spend: { date: D, amount: N, cat: S, note: S, at: N },
-  bill: { title: S, date: D, amount: N, repeat: S }, paid: { date: D, paidOn: D, billId: S, title: S, amount: N }, pot: { title: S, target: N, by: D, order: N }, potlog: { date: D, potId: S, amount: N, at: N }, look: {}, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
+  bill: { title: S, date: D, amount: N, repeat: S }, paid: { date: D, paidOn: D, billId: S, title: S, amount: N }, pot: { title: S, target: N, by: D, order: N }, potlog: { date: D, potId: S, amount: N, at: N }, look: {}, note: { type: S, title: S, text: S, src: S, page: S, cue: S, use: S, step: S, status: S, date: D, at: N, due: D, lvl: N }, stat: { athId: S, name: S, text: S, item: S, date: D, at: N }, first: { date: D, text: S }, reset: { date: D, what: S, teach: S, step: S, taskId: S }
 };
 const okType = (t, v) => t === S ? typeof v === 'string' : t === N ? typeof v === 'number' && isFinite(v) : t === B ? typeof v === 'boolean' : t === A ? Array.isArray(v) : v === '' || C.isDate(v);
 C.known = k => Object.prototype.hasOwnProperty.call(C.KINDS, k);
@@ -320,6 +320,12 @@ C.agentJoin = function (a, b, now) {
   const o = { asks: {}, seen: {} }, old = now - 45 * 864e5;
   [a, b].forEach(x => { if (!x) return; Object.values(x.asks).forEach(q => { if (q.at > old && !(o.asks[q.id] && o.asks[q.id].gone)) o.asks[q.id] = q; }); Object.keys(x.seen).forEach(k => { if (x.seen[k] > old) o.seen[k] = Math.max(o.seen[k] || 0, x.seen[k]); }); });
   return o;
+};
+/* client numbers waiting for the agents: null unless it is empty or really that list */
+C.logFeed = function (d) {
+  const s = d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d.state : d; if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (!Object.keys(s).length) return []; if (s.app !== 'agents-log' || !s.stats || typeof s.stats !== 'object') return null;
+  return Object.values(s.stats).map(C.clean).filter(r => r && r.kind === 'stat' && r.id.startsWith('stat:'));
 };
 C.agentSame = (a, b) => !!a && !!b && canon(a.asks) === canon(b.asks) && canon(a.seen) === canon(b.seen);
 

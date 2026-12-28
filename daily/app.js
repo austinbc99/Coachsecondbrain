@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.8.0 */
+/* First Light app. daily-version: 2027.9.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.8.0';
+const C = window.Core, VERSION = '2027.9.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -43,9 +43,11 @@ const all = k => [...by[k].values()];
 let saving = 0, saveFailed = false;
 /* anything IndexedDB refuses is parked in localStorage and merged back at the next start */
 function park(list) { let o = {}; try { o = JSON.parse(LS.get('parked') || '{}'); } catch (e) {} list.forEach(r => { o[r.id] = r; }); saveFailed = !LS.set('parked', JSON.stringify(o)); DB.bad = true; }
+/* the database answers a moment later. Until it does, the same records sit in localStorage, which is written at once, so closing the app in between loses nothing */
+const ahead = new Map(); const putAhead = () => { if (ahead.size) LS.set('ahead', JSON.stringify([...ahead.values()])); else LS.del('ahead'); };
 async function persist(list) {
-  if (!list.length) return; saving++;
-  try { await DB.tx('records', 'readwrite', s => { list.forEach(r => s.put(r)); }); saveFailed = false; }
+  if (!list.length) return; saving++; if (list.length < 400) { list.forEach(r => ahead.set(r.id, r)); putAhead(); }
+  try { await DB.tx('records', 'readwrite', s => { list.forEach(r => s.put(r)); }); saveFailed = false; list.forEach(r => { if (ahead.get(r.id) === r) ahead.delete(r.id); }); putAhead(); }
   catch (e) { park(list); if (saveFailed) toast('This phone is out of storage. Export a backup in Settings.'); }
   finally { saving--; }
 }
@@ -62,11 +64,11 @@ async function load() {
     const keys = await DB.tx('meta', 'readonly', s => s.getAllKeys()), vals = await DB.tx('meta', 'readonly', s => s.getAll()); keys.forEach((k, i) => { m[k] = vals[i]; });
   } catch (e) { DB.bad = true; }
   list.map(C.clean).filter(Boolean).forEach(index);
-  let parked = []; try { parked = Object.values(JSON.parse(LS.get('parked') || '{}')); } catch (e) {}
+  let parked = []; try { parked = Object.values(JSON.parse(LS.get('parked') || '{}')); } catch (e) {} try { parked = parked.concat(JSON.parse(LS.get('ahead') || '[]')); } catch (e) {}
   const back = parked.map(C.clean).filter(Boolean); back.forEach(r => index(C.pick(recs.get(r.id), r)));
   ['sync', 'sb', 'sbCache', 'dirty', 'timer', 'persisted', 'lastBackup', 'idImport', 'closedDay', 'moneyHide', 'noInstall'].forEach(k => { const v = LS.get('meta.' + k); if (v) try { m[k] = JSON.parse(v); } catch (e) {} });
   Object.assign(meta, m);
-  if (back.length && !DB.bad) { try { await DB.tx('records', 'readwrite', s => { back.forEach(r => s.put(recs.get(r.id))); }); LS.del('parked'); } catch (e) {} }
+  if (back.length && !DB.bad) { try { await DB.tx('records', 'readwrite', s => { back.forEach(r => s.put(recs.get(r.id))); }); LS.del('parked'); LS.del('ahead'); } catch (e) {} }
 }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
 let seq = 0;
@@ -152,12 +154,12 @@ const T = {
     if (minutes == null && !t.len && m > 180) { T.pause(); return openSheet('longrun', { m }); }
     setMeta('timer', null); if (!(m >= 1)) { paint(); return toast('Under a minute, so nothing was logged.'); }
     put({ id: 'focus:' + t.start, kind: 'focus', date: C.isDate(t.date) ? t.date : today, minutes: Math.min(1440, m), taskId: t.taskId || '', title: t.title, at: t.start });
-    paint(); if (dlg.open || document.activeElement === cap) toast(hm(m) + ' logged to ' + t.title); else openSheet('after', { m, id: t.taskId || '', title: t.title, len: t.len || 25 });
+    paint(); if (dlg.open || document.activeElement === cap || typing()) toast(hm(m) + ' logged to ' + t.title); else openSheet('after', { m, id: t.taskId || '', title: t.title, len: t.len || 25 });
   },
   tick() {
     const t = meta.timer, run = $('#run');
     if (t && t.run && t.len && T.elapsed(t) >= t.len * 6e4) { T.finish(); chime(); return; }
-    minuteDots(t); run.hidden = !t || ['focus', 'lock', 'home'].includes(page()) || document.activeElement === cap;
+    minuteDots(t); run.hidden = !t || ['focus', 'lock', 'home', 'think'].includes(page()) || document.activeElement === cap;
     if (!t) return; const s = T.face(t);
     document.querySelectorAll('[data-live=time]').forEach(e => { if (e.textContent !== s) e.textContent = s; });
     const bar = $('#tbar'); if (bar && t.len) bar.setAttribute('width', Math.min(100, T.elapsed(t) / t.len / 600).toFixed(2) + '%');
@@ -209,7 +211,7 @@ const potSum = id => sum(all('potlog').filter(x => x.potId === id));
 /* ================= pages ================= */
 const route = () => { const p = (location.hash.slice(1) || 'home').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return ''; } }); return p; };
 const PAGES = {}; const page = () => PAGES[route()[0]] ? route()[0] : 'home';
-const ui = { edit: false, agAll: false, agOpen: null, agPick: '', fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
+const ui = { edit: false, nt: 'all', nk: 'idea', nq: '', nd: null, nshow: '', push: 0, showN: 25, agAll: false, agOpen: null, agPick: '', fullDay: false, moreTops: false, q: '', ex: null, sets: null, inbox: 0, showPast: 14, sq: '', showSoap: 14 };
 const wide = matchMedia('(min-width:768px)');
 const head = (t, sub, right) => h`<header class="head"><div><h1>${t}</h1>${sub ? h`<p class="soft">${sub}</p>` : ''}</div>${right || ''}</header>`;
 const seg = (items, cur, label) => h`<div class="seg" role="group" aria-label="${label}">${items.map(([href, t]) => h`<a href="#${href}" class="${href === cur ? 'on' : ''}" ${href === cur ? h`aria-current="page"` : ''}>${t}</a>`)}</div>`;
@@ -258,7 +260,7 @@ PAGES.today = () => {
     schedule: h`<section aria-labelledby="h-day"><div class="sh"><h2 id="h-day">${nm('schedule', wide.matches || ui.fullDay ? 'Your day' : 'Next up')}</h2>${!wide.matches && items.length > Math.min(few, ahead.length) ? h`<button type="button" class="link" data-a="fullday">${ui.fullDay ? 'Show less' : 'Full day'}</button>` : h`<a class="link" href="#plan/week">Week</a>`}</div>
     ${cut.length ? h`<ul class="items">${cut.map((x, i) => [i === nowAt && (ui.fullDay || wide.matches) && i > 0 ? h`<li class="now" aria-label="Now"><span>${C.clock(C.nowTime())}</span></li>` : '', itemRow(x, today, ends(x) <= now ? 'over' : '')])}</ul>` : h`<p class="soft pad">${items.length ? 'Nothing left on the schedule.' : 'Nothing scheduled.'} <button type="button" class="link in" data-a="sheet" data-v="event" data-date="${today}">Add an event</button></p>`}
     ${also.length && (wide.matches || ui.fullDay || !cut.length) ? h`<button type="button" class="link" data-a="sheet" data-v="also" data-date="${today}">${plural(also.length, 'more client')} in, no time set</button>` : ''}</section>`,
-    soap: soapCard(s.cards.soap.name), agents: agentsCard(s.cards.agents.name), money: moneyCard(s)
+    soap: soapCard(s.cards.soap.name), agents: agentsCard(s.cards.agents.name), notes: notesCard(s.cards.notes.name), money: moneyCard(s)
   }, side = k => s.order.filter(c => s.cards[c].side === k).map(c => card(c, L[c], s));
   return h`<div class="todaypage ${ui.edit ? 'editing' : ''}"><header class="dayhead"><div class="dayline"><span>${fmt(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span><span class="dayacts"><button type="button" class="pill" data-a="sheet" data-v="type" data-date="${today}" aria-label="Day type: ${ty.name}. Change">${ty.name}${ic('down')}</button>${ui.edit ? '' : h`<button type="button" class="ib" data-a="edit" aria-label="Edit this page">${ic('edit')}</button>`}</span></div>
     <h1>${hello()}, Austin.</h1><p class="ital">${brief()}</p><a class="saved" href="#settings/sync" data-chip>${chipIn()}</a></header>
@@ -278,7 +280,7 @@ PAGES.inbox = r => {
 };
 const hint = p => p.spent ? usd(p.spent.amount, true) + (p.spent.note ? ', ' + p.spent.note : '') : [p.date || p.time ? [p.date ? dayName(p.date) : 'Today', p.time ? C.clock(p.time) + (p.end ? ' to ' + C.clock(p.end) : '') : ''].filter(Boolean).join(', ') : '', p.tag ? 'About ' + p.tag : ''].filter(Boolean).join('. ');
 const suggest = p => p.spent ? 'spend' : p.time ? 'event' : p.tag ? 'cnote' : 'task';
-const fileButtons = (id, p) => { const s = suggest(p), L = [['task', 'Task'], ['event', 'Event'], ['goal', 'Goal'], ['jline', 'Journal'], ['cnote', 'Client note']]; if (p.spent) L.unshift(['spend', 'Spending']); return h`<div class="filebtns" role="group" aria-label="Turn this into">${L.map(([k, t]) => h`<button type="button" class="btn sm ${k === s ? 'go' : ''}" data-a="file" data-v="${k}" data-id="${id}">${t}</button>`)}<button type="button" class="btn sm quiet" data-a="indrop" data-id="${id}">Delete</button></div>`; };
+const fileButtons = (id, p) => { const s = suggest(p), L = [['task', 'Task'], ['event', 'Event'], ['goal', 'Goal'], ['jline', 'Journal'], ['idea', 'Idea'], ['read', 'Reading note'], ['cnote', 'Client note']]; if (p.spent) L.unshift(['spend', 'Spending']); return h`<div class="filebtns" role="group" aria-label="Turn this into">${L.map(([k, t]) => h`<button type="button" class="btn sm ${k === s ? 'go' : ''}" data-a="file" data-v="${k}" data-id="${id}">${t}</button>`)}<button type="button" class="btn sm quiet" data-a="indrop" data-id="${id}">Delete</button></div>`; };
 
 /* ----- plan ----- */
 const planTabs = cur => seg([['plan/week', 'Week'], ['plan/month', 'Month'], ['plan/year', 'Year'], ['goals', 'Goals']], cur, 'Plan');
@@ -391,7 +393,7 @@ PAGES.training = r => {
 };
 
 /* ----- clients ----- */
-const personByRef = ref => { const c = meta.sbCache, p = c && c.people && c.people[ref]; if (p) return p; const n = all('cnote').find(x => x.athId === ref); return { id: ref.startsWith('name:') ? '' : ref, name: ref.startsWith('name:') ? ref.slice(5) : n ? n.name : 'Client', next: null, notes: [], away: true }; };
+const personByRef = ref => { const c = meta.sbCache, p = c && c.people && c.people[ref]; if (p) return p; const n = SB.names().find(x => x.id === ref) || all('cnote').find(x => x.athId === ref) || all('stat').find(x => x.athId === ref); return { id: ref.startsWith('name:') ? '' : ref, name: ref.startsWith('name:') ? ref.slice(5) : n ? n.name : 'Client', next: null, notes: [], away: true }; };
 const refOf = w => w.id || 'name:' + w.name;
 const notesFor = p => all('cnote').filter(n => p.id && n.athId ? n.athId === p.id : exKey(n.name) === exKey(p.name)).sort((a, b) => (b.at || 0) - (a.at || 0));
 const ago = ms => { const d = C.ymd(new Date(ms)); return (d === today ? 'today' : dayName(d)) + ' at ' + C.clock(C.nowTime(new Date(ms))); };
@@ -402,7 +404,7 @@ PAGES.clients = r => {
     return h`<a class="back" href="#clients">${ic('left')}Clients</a>${head(p.name, p.sport)}
     <div class="cols wideleft"><div class="col">${n ? h`<section><h2>${n.title || n.day}</h2><p class="soft">Week ${n.week} of ${n.of}, ${n.day}. ${n.done ? 'Already logged for ' + inl(n.for) + '.' : 'For ' + inl(n.for) + '.'}</p>${n.warmup ? h`<p class="warm"><b>Warm-up</b> ${n.warmup}</p>` : ''}${n.rows.length ? h`<table class="prog"><thead><tr><th scope="col"><span class="vh">Order</span></th><th scope="col">Exercise</th><th scope="col">Sets x reps</th><th scope="col">Load</th><th scope="col">Rest</th></tr></thead><tbody>${n.rows.map(e => { const g = (e.pair || '')[0] || '', brk = last !== null && g !== last; last = g; return h`<tr class="${brk ? 'brk' : ''}"><td>${e.pair}</td><th scope="row">${e.name}</th><td>${[e.sets, e.reps].filter(Boolean).join(' x ')}</td><td>${e.load}</td><td>${e.rest}</td></tr>`; })}</tbody></table>` : ''}</section>` : h`<section><h2>Program</h2><p class="soft">${p.away ? 'Only clients on the schedule for the next 7 days are kept here.' : 'No program day found in Second Brain.'}</p></section>`}</div>
     <div class="col">${p.notes.length ? h`<section><h2>Last session notes</h2>${p.notes.map(x => h`<div class="wday"><h3>${shortDate(x.date)}</h3><p class="pre">${x.text}</p></div>`)}</section>` : ''}
-    <section><h2>My notes</h2><form data-f="cnote" data-id="${p.id}" data-v="${p.name}"><label class="vh" for="cn">New note about ${p.name}</label><textarea id="cn" name="text" rows="2" placeholder="Add a note"></textarea><button class="btn sm">Save note</button></form><p class="soft note">Notes you write here stay in First Light. They are not added to Second Brain.</p>${mine.map(x => h`<div class="wday"><h3>${shortDate(x.date)}</h3><p class="pre">${x.text}</p><button type="button" class="link" data-a="sheet" data-v="cnedit" data-id="${x.id}" aria-label="Edit the note from ${shortDate(x.date)}">Edit</button></div>`)}</section></div></div>`;
+    ${statBox(p)}<section><h2>My notes</h2><form data-f="cnote" data-id="${p.id}" data-v="${p.name}"><label class="vh" for="cn">New note about ${p.name}</label><textarea id="cn" name="text" rows="2" placeholder="Add a note"></textarea><button class="btn sm">Save note</button></form><p class="soft note">Notes you write here stay in First Light. They are not added to Second Brain.</p>${mine.map(x => h`<div class="wday"><h3>${shortDate(x.date)}</h3><p class="pre">${x.text}</p><button type="button" class="link" data-a="sheet" data-v="cnedit" data-id="${x.id}" aria-label="Edit the note from ${shortDate(x.date)}">Edit</button></div>`)}</section></div></div>`;
   }
   const names = new Map(); all('cnote').sort((a, b) => (b.at || 0) - (a.at || 0)).forEach(n => { const k = n.athId || 'name:' + n.name; if (!names.has(k)) names.set(k, n); });
   const days = c ? Object.keys(c.days).filter(d => d >= today).sort() : [], person = w => { const p = c.people[w.id]; return h`<li><a href="#clients/${encodeURIComponent(refOf(w))}"><span>${w.name}</span><small>${p && p.next ? 'Week ' + p.next.week + ', ' + p.next.day : ''}</small></a></li>`; };
@@ -453,6 +455,79 @@ PAGES.soap = r => {
 function sList() {
   const q = ui.sq.trim().toLowerCase(), hit = soapDays().filter(x => q ? [x.ref, x.s, x.o, x.a, x.p, dayName(x.date, 1)].join(' ').toLowerCase().includes(q) : x.date !== today), n = q ? 60 : ui.showSoap;
   return h`${hit.length ? hit.slice(0, n).map(x => h`<a class="past" href="#soap/${x.date}"><h3>${dayName(x.date)}${x.ref ? ', ' + x.ref : ''}</h3>${x.s || x.o ? h`<p class="clip">${x.s || x.o}</p>` : ''}${x.a ? h`<p class="clip">${x.done ? 'Did it: ' : 'Action: '}${x.a}</p>` : ''}</a>`) : h`<p class="soft">${q ? 'No entries match.' : 'Past days show up here.'}</p>`}${!q && hit.length > n ? h`<button type="button" class="btn sm" data-a="smore">Show older</button>` : ''}`;
+}
+
+/* ----- notes: ideas to start, things worth remembering from reading, and deep thoughts ----- */
+const NT = { idea: 'Idea', read: 'Reading', thought: 'Deep thought' }, NTS = { idea: 'Ideas', read: 'Reading', thought: 'Deep thoughts' };
+/* days until a reading note comes back. The gap grows each time he has it, and starts over when he does not */
+const GAPS = [1, 3, 7, 16, 35, 90];
+const notes = () => all('note'), noteSteps = id => all('task').filter(t => t.noteId === id).sort((a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : 1);
+const firstLine = s => String(s || '').trim().split('\n')[0].slice(0, 90), noteName = n => n.title || firstLine(n.text) || firstLine(n.src) || 'Untitled';
+const noteDue = () => notes().filter(n => n.due && n.due <= today && n.status !== 'away' && n.status !== 'done').sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : (a.at || 0) - (b.at || 0));
+const lastSrc = () => { const l = notes().filter(n => n.type === 'read' && n.src).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; return l && l.date >= C.add(today, -30) ? l.src : ''; };
+const newNote = (type, text, o) => { const t = String(text || '').trim(), long = t.includes('\n') || t.length > 90; return { type, title: type === 'read' ? '' : long ? firstLine(t) : t, text: type === 'read' ? t : long ? t : '', src: '', page: '', cue: '', use: '', step: '', status: '', date: today, at: Date.now(), due: type === 'read' ? C.add(today, GAPS[0]) : '', lvl: 0, ...o }; };
+const noteTag = n => n.status === 'started' ? 'Started' : n.status === 'done' ? 'Done' : n.status === 'away' ? 'Put away' : n.due ? n.type === 'read' ? 'Back ' + inl(n.due) : 'Set aside until ' + inl(n.due) : '';
+const noteRow = n => h`<li><a href="#notes/${encodeURIComponent(n.id)}"><span>${noteName(n)}<small>${[NT[n.type] || 'Note', n.src, noteTag(n)].filter(Boolean).join(', ')}</small></span>${ic('right')}</a></li>`;
+function nList() {
+  const q = ui.nq.trim().toLowerCase(), L = notes().filter(n => (ui.nt === 'all' || n.type === ui.nt) && (!q || [n.title, n.text, n.src, n.cue, n.use, n.step].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!L.length) return h`<p class="soft">${q ? 'Nothing matches.' : 'Nothing here yet.'}</p>`;
+  const live = L.filter(n => n.status === 'started'), rest = L.filter(n => !n.status), old = L.filter(n => n.status === 'done' || n.status === 'away'), cap2 = q ? 100 : ui.showN;
+  return h`${live.length ? h`<h3 class="nh">Started</h3><ul class="log">${live.map(noteRow)}</ul>` : ''}${rest.length ? h`${live.length || old.length ? h`<h3 class="nh">${live.length ? 'Waiting' : 'Open'}</h3>` : ''}<ul class="log">${rest.slice(0, cap2).map(noteRow)}</ul>` : ''}${rest.length > cap2 ? h`<button type="button" class="btn sm" data-a="nmore">Show older</button>` : ''}${old.length ? h`<details><summary>Done or put away, ${old.length}</summary><ul class="log">${old.slice(0, 200).map(noteRow)}</ul></details>` : ''}`;
+}
+PAGES.notes = r => {
+  if (r[1] === 'new' && NT[r[2]]) ui.nk = r[2]; else if (r[1]) { const n = get(r[1]); if (n && n.kind === 'note') return notePage(n); }
+  const k = ui.nk, d = ui.nd || (ui.nd = obj(JSON.parse(LS.get('note.new') || '{}'))), due = noteDue().length, ask = { idea: 'What is the idea?', read: 'Say it in your own words', thought: 'What is on your mind?' }[k];
+  return h`${head('Notes', notes().length ? plural(notes().length, 'note') + (due ? ', ' + due + ' back today' : '') : 'Ideas, reading and deep thoughts', h`<a class="btn sm" href="#think">Deep thought</a>`)}
+  <div class="cols"><div class="col"><section class="cd c-${k === 'read' ? 'blue' : k === 'thought' ? 'plum' : 'navy'} nadd"><form class="fields" data-f="note"><div class="lens">${Object.keys(NT).map(x => h`<button type="button" class="${x === k ? 'on' : ''}" aria-pressed="${x === k ? 'true' : 'false'}" data-a="nkind" data-v="${x}">${x === 'thought' ? 'Thought' : NT[x]}</button>`)}</div>
+  <label class="vh" for="nnew">${ask}</label><textarea id="nnew" name="text" rows="4" maxlength="20000" placeholder="${ask}">${d.text || ''}</textarea>
+  ${k === 'read' ? h`<div class="srcrow"><input id="nsrc" name="src" aria-label="Book, article or podcast" placeholder="Book, article or podcast" maxlength="160" autocomplete="off" value="${d.src == null ? lastSrc() : d.src}"><input id="npage" name="page" aria-label="Page" placeholder="Page" maxlength="20" autocomplete="off" value="${d.page || ''}"></div>` : ''}<button class="btn go">Save</button></form></section>
+  ${due ? h`<div class="cd c-plum">${notesCard('')}</div>` : ''}</div>
+  <div class="col"><section class="cd c-paper"><div class="lens">${[['all', 'All'], ['idea', 'Ideas'], ['read', 'Reading'], ['thought', 'Thoughts']].map(([v, t]) => h`<button type="button" class="${ui.nt === v ? 'on' : ''}" aria-pressed="${ui.nt === v ? 'true' : 'false'}" data-a="nfilter" data-v="${v}">${t}</button>`)}</div><input type="search" id="nq" placeholder="Search your notes" aria-label="Search your notes" value="${ui.nq}"><div id="nlist">${nList()}</div></section></div></div>`;
+};
+const na = (n, p, tag, l, o) => tag === 'area' ? h`<label class="f"><span>${l}</span><textarea rows="${o.rows || 3}" data-auto="note" data-id="${n.id}" data-p="${p}" maxlength="20000" placeholder="${o.ph || ''}">${n[p]}</textarea></label>` : h`<label class="f"><span>${l}</span><input type="text" data-auto="note" data-id="${n.id}" data-p="${p}" value="${n[p]}" maxlength="300" autocomplete="off" placeholder="${o.ph || ''}"></label>`;
+function startBox(n) {
+  const st = noteSteps(n.id), open = st.filter(t => !t.done);
+  return h`<section class="cd c-green"><h2>${st.length ? open.length ? 'In motion' : 'What is next?' : n.type === 'read' ? 'Put it to use' : 'Start it'}</h2>${st.length ? h`<ul class="rows">${st.slice(-8).map(t => taskRow(t, { note: t.done ? '' : t.date ? dayName(t.date) : 'No date' }))}</ul>` : h`<p class="soft">Give it one small step and a day. It lands on that day’s list.</p>`}
+  <div class="fields">${na(n, 'step', 'in', st.length ? 'Next step' : 'First step', { ph: 'Small enough to finish in one sitting' })}<div class="acts"><button type="button" class="btn sm go" data-a="nstart" data-id="${n.id}" data-v="0">Today</button><button type="button" class="btn sm" data-a="nstart" data-id="${n.id}" data-v="1">Tomorrow</button><button type="button" class="btn sm" data-a="nstart" data-id="${n.id}" data-v="one">Today’s one thing</button></div></div></section>`;
+}
+function notePage(n) {
+  const read1 = n.type === 'read', d = n.date;
+  return h`<a class="back" href="#notes">${ic('left')}Notes</a>${head(NT[n.type] || 'Note', [dayName(d), noteTag(n)].filter(Boolean).join('. '), h`<a class="btn sm" href="#think/${encodeURIComponent(n.id)}">Think it through</a>`)}
+  <div class="cols"><div class="col"><section class="cd c-paper"><div class="fields">${read1 ? h`${na(n, 'text', 'area', 'In your own words', { rows: 5 })}<div class="srcrow">${na(n, 'src', 'in', 'From', { ph: 'Book, article or podcast' })}${na(n, 'page', 'in', 'Page', {})}</div>${na(n, 'cue', 'in', 'Question to ask yourself later', { ph: 'Why does he start with isometrics?' })}${na(n, 'use', 'area', 'How I could use this', { rows: 2, ph: 'Optional' })}` : h`${na(n, 'title', 'in', n.type === 'idea' ? 'The idea' : 'The question or thought', {})}${na(n, 'text', 'area', 'Everything about it', { rows: 8, ph: 'Keep going. It saves as you type.' })}`}</div><p class="soft note" id="saved">Saves as you type.</p></section></div>
+  <div class="col">${startBox(n)}${read1 ? h`<section class="cd c-paper"><h2>Remembering it</h2><p>${n.due ? 'You get asked about this ' + (n.due <= today ? 'today' : inl(n.due)) + '.' : n.lvl >= GAPS.length ? 'You know this one. It stopped coming back.' : 'It does not come back.'}</p><button type="button" class="link" data-a="nback" data-id="${n.id}">${n.due ? 'Stop asking me' : 'Ask me again tomorrow'}</button></section>` : ''}
+  <section class="cd c-paper"><h2>More</h2><div class="acts">${read1 ? '' : h`<button type="button" class="btn sm" data-a="naside" data-id="${n.id}">${n.due ? 'Bring it back now' : 'Set aside until tomorrow'}</button>`}${meta.ag ? h`<button type="button" class="btn sm" data-a="nask" data-id="${n.id}">Have my agents dig in</button>` : ''}<button type="button" class="btn sm" data-a="ngoal" data-id="${n.id}">Make it a goal</button>${['done', 'away'].includes(n.status) ? h`<button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="">Open it again</button>` : h`<button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="done">Done with it</button><button type="button" class="btn sm" data-a="nstatus" data-id="${n.id}" data-v="away">Put it away</button>`}<button type="button" class="btn sm quiet" data-a="ndel" data-id="${n.id}">Delete</button></div></section></div></div>`;
+}
+/* what comes back today. A reading note asks first and shows the answer after, because trying to recall it is what makes it stick */
+function notesCard(name) {
+  const L = noteDue(), n = L[0]; if (!n) return ''; const more = L.length > 1 ? h`<span class="soft">1 of ${L.length}</span>` : '', shown = ui.nshow === n.id;
+  if (n.type !== 'read') return h`<section aria-labelledby="h-nt"><div class="sh"><h2 id="h-nt">${name || 'You set this aside'}</h2>${more}</div><p class="nq">${noteName(n)}</p><div class="acts"><a class="btn sm go" href="#think/${encodeURIComponent(n.id)}">Think it through</a><button type="button" class="btn sm" data-a="nlater" data-id="${n.id}">Not today</button></div></section>`;
+  return h`<section aria-labelledby="h-nt"><div class="sh"><h2 id="h-nt">${name || 'What do you remember?'}</h2>${more}</div><p class="nq">${n.cue || (n.src ? 'What did you take from ' + n.src + (n.page ? ', page ' + n.page : '') + '?' : 'What did you write down ' + inl(n.date) + '?')}</p>
+  ${shown ? h`<p class="pre nans">${n.text}</p>${n.use ? h`<p class="soft">Use it: ${n.use}</p>` : ''}<div class="acts"><button type="button" class="btn sm go" data-a="nrev" data-id="${n.id}" data-v="1">I had it</button><button type="button" class="btn sm" data-a="nrev" data-id="${n.id}" data-v="0">Not yet</button><a class="btn sm quiet" href="#notes/${encodeURIComponent(n.id)}">Open</a></div>` : h`<p class="soft">Say it in your head first.</p><div class="acts"><button type="button" class="btn sm go" data-a="nshow" data-id="${n.id}">Show me</button></div>`}</section>`;
+}
+/* deep thought: one question, a dark page and nothing else */
+const PUSH = ['What am I really trying to do here?', 'What would make this simple?', 'What am I assuming that might be wrong?', 'What would I tell an athlete who asked me this?', 'If I could only do one part of it, which part?', 'What happens if I do nothing?', 'Who has already done this well?'];
+PAGES.think = r => {
+  const n = r[1] && get(r[1]), t = meta.timer; if (!n || n.kind !== 'note') return h`<div class="lockpage"><header class="hometop"><a class="link" href="#notes">Leave</a><span></span></header><section class="lockin"><p class="ital">Deep thought</p><form class="fields thinkask" data-f="think"><label class="vh" for="tq">What do you want to think about?</label><textarea id="tq" name="q" rows="2" maxlength="300" placeholder="What do you want to think about?"></textarea><button class="btn big go">Begin</button></form>
+  ${notes().some(x => x.type === 'thought' && !x.status) ? h`<div class="picks">${notes().filter(x => x.type === 'thought' && !x.status).sort((a, b) => b.at - a.at).slice(0, 4).map(x => h`<a class="pick" href="#think/${encodeURIComponent(x.id)}">${noteName(x)}</a>`)}</div>` : ''}</section></div>`;
+  return h`<div class="lockpage"><header class="hometop"><a class="link" href="#notes/${encodeURIComponent(n.id)}">Leave</a><span>${t ? h`<b class="num" data-live="time">${T.face(t)}</b>` : h`<button type="button" class="link" data-a="nclock" data-id="${n.id}">Run a 20 min timer</button>`}</span></header>
+  <section class="thinkin"><h1>${noteName(n)}</h1><textarea class="deep" data-auto="note" data-id="${n.id}" data-p="text" aria-label="Your thinking" placeholder="Start anywhere. It saves as you type.">${n.text}</textarea><div class="thinkfoot"><p class="ital">${PUSH[ui.push % PUSH.length]}</p><button type="button" class="link" data-a="npush">Another question</button></div>
+  <p class="soft note" id="saved">Saves as you type.</p><div class="acts"><a class="btn go" href="#notes/${encodeURIComponent(n.id)}">Give it a next step</a><button type="button" class="btn" data-a="naside" data-id="${n.id}" data-v="go">Set aside until tomorrow</button></div></section></div>`;
+};
+
+/* ----- client numbers: written here first, then sent where Claude's agents read them ----- */
+const stats = p => all('stat').filter(x => p.id && x.athId ? x.athId === p.id : exKey(x.name) === exKey(p.name)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0));
+const statItem = t => t.split(/[\d@]/)[0].replace(/[\s:,=-]+$/, '').trim() || 'Number', statWhere = x => !meta.ag ? '' : meta.logAt && x.updatedAt <= meta.logAt ? 'Claude has it' : 'Saved, going up';
+const addStat = (w, text, at) => ({ athId: w.id || '', name: w.name, text, item: statItem(text), date: today, at: at || Date.now() });
+/* "Chase trap bar 155 x 5": a client on the roster, then something with a number in it. Times, money and phone numbers are left alone */
+function statOf(line) {
+  const p = read(line); if (p.time || p.spent || p.tag || !/\d/.test(line) || line.replace(/\D/g, '').length > 24 || /(?:\d[\s().-]?){7,}/.test(line.replace(/\d+(?:\.\d+)?\s*(?:x|lb|kg|mph|cm|s\b|in\b)/gi, ''))) return null;
+  const w = line.trim().split(/\s+/); for (const n of [2, 1]) { const rest = w.slice(n).join(' ').replace(/^[:,\-\s]+/, ''), who = w.length > n && SB.find(w.slice(0, n).join(' ').replace(/[:,]$/, '')); if (who && who.id && /\d/.test(rest)) return { who, text: rest }; } return null;
+}
+function statBox(p) {
+  const L = stats(p), by1 = new Map(); L.forEach(x => { const k = exKey(x.item); if (!by1.has(k)) by1.set(k, []); by1.get(k).push(x); });
+  return h`<section class="cd c-paper"><h2>Numbers</h2><form class="inline" data-f="stat" data-id="${p.id}" data-v="${p.name}"><label class="vh" for="stin">What and the number</label><input id="stin" name="text" maxlength="200" autocomplete="off" placeholder="Trap bar 155 x 5"><button class="btn go">Save</button></form>
+  ${by1.size ? h`<ul class="log stats">${[...by1.values()].slice(0, 30).map(l => h`<li><button type="button" data-a="sheet" data-v="stat" data-id="${l[0].id}"><span>${l[0].text}<small>${[shortDate(l[0].date), statWhere(l[0])].filter(Boolean).join('. ')}${l[1] ? h`<br>Before: ${l[1].text}, ${shortDate(l[1].date)}` : ''}</small></span>${ic('right')}</button></li>`)}</ul>` : ''}
+  <p class="soft note">${meta.ag ? 'Saved on this device the moment you tap Save, then sent to your agents. Not added to Second Brain’s own charts.' : h`Saved on this device. <a class="link in" href="#agents">Connect your agents</a> so Claude sees them too.`}</p></section>`;
 }
 
 /* ----- agents: what the scheduled Claude tasks found, and a place to ask them for something ----- */
@@ -568,7 +643,7 @@ PAGES.settings = r => {
   <section id="sync" class="card"><h2>Cloud copy and sync</h2><p class="soft">Everything saves on this device the moment you type it, online or not. With this on, a copy also goes to your own sync address. It checks every minute while the app is open, and as soon as you open it or get signal back.</p>${Sync.msg ? h`<p class="msg" role="status">${Sync.msg}</p>` : ''}
   ${y && y.on ? h`<p data-sync>${Sync.status()}</p><div class="acts"><button type="button" class="btn sm go" data-a="syncnow">Sync now</button><button type="button" class="btn sm" data-a="pair">Set up my other device</button><button type="button" class="btn sm" data-a="showcode">${ui.code ? 'Hide code' : 'Show my code'}</button><button type="button" class="btn sm quiet" data-a="syncoff">Turn off</button></div>${ui.code ? h`<p class="code" tabindex="0">${y.code}</p><div class="acts"><button type="button" class="btn sm" data-a="copycode">Copy code</button></div>` : ''}<p class="soft note">Save the setup link in your password manager. It is how you get everything back on a new phone, and anyone who has it can read what is here, Money included.</p>`
     : h`<form class="fields" data-f="sync"><label>Setup link or sync address<input name="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here" value="${ui.con ? ui.con.url : y ? y.url : brainUrl()}"></label>${ui.con && ui.con.code ? h`<input type="hidden" name="code" value="${ui.con.code}"><p class="soft note">This joins First Light on your other device. What is on both is kept.</p>` : h`<label>Code from your other device<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave empty on your first device"></label>`}<button class="btn go">Turn on sync</button></form>`}</section>
-  <section id="brain"><h2>Second Brain</h2><p class="soft">Reads the schedule, who is in, their program day and last notes. It only ever reads. Kept on this device: the next 7 days. Never copied to First Light sync or backups.</p>
+  <section id="brain"><h2>Second Brain</h2><p class="soft">Reads the schedule, who is in, their program day and last notes. It only ever reads. Kept on this device: the next 7 days, and the names on your roster. Never copied to First Light sync or backups.</p>
   ${SB.msg ? h`<p class="msg" role="status">${SB.msg}</p>` : ''}${sb ? h`<p>${sb.mode === 'local' ? 'Reading from Second Brain in this browser.' : 'Linked with its code.'} ${meta.sbCache ? 'Last read ' + ago(meta.sbCache.at) + '.' : 'Not read yet.'}</p><div class="acts"><button type="button" class="btn sm" data-a="sbrefresh">${SB.busy ? 'Reading' : 'Refresh now'}</button><button type="button" class="btn sm" data-a="sbforget">Forget Second Brain</button></div>` : ''}
   ${!sb || sb.needCode ? h`<form class="fields" data-f="brain"><label>Its web address<input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${sb ? sb.url : ''}"></label><label>Second Brain code<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">${sb ? 'Use this code' : 'Link'}</button></form>${!sb && SB.local() ? h`<button type="button" class="btn sm" data-a="sblocal">Read it from this browser instead</button>` : ''}` : ''}</section>
   <section><h2>Backup</h2><p class="soft">${meta.lastBackup ? 'Last exported ' + inl(C.ymd(new Date(meta.lastBackup))) + '.' : 'Not exported yet.'} The file is not locked, so keep it somewhere private.</p><div class="acts"><button type="button" class="btn sm" data-a="export">Export backup</button><button type="button" class="btn sm" data-a="import">Import backup</button></div>${legacy() ? h`<p class="soft">${meta.idImport === 'done' ? 'Your Identity page was brought in. Its own copy is untouched.' : 'The older Identity page has entries on this device.'}</p><button type="button" class="btn sm" data-a="legacy">${meta.idImport === 'done' ? 'Check it again' : 'Bring them in'}</button>` : ''}</section>
@@ -581,16 +656,16 @@ let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
 /* ================= look: his own layout, names and colors. One record, so it syncs, backs up and can be undone ================= */
-const CARDS = { one: ['The one thing', 'navy', 'l'], top: ['Top priorities', 'paper', 'l'], rituals: ['Rituals', 'paper', 'l'], schedule: ['Your day', 'paper', 'r'], soap: ['SOAP', 'green', 'r'], agents: ['From your agents', 'paper', 'r'], money: ['Money', 'amber', 'r'] };
+const CARDS = { one: ['The one thing', 'navy', 'l'], top: ['Top priorities', 'paper', 'l'], rituals: ['Rituals', 'paper', 'l'], schedule: ['Your day', 'paper', 'r'], soap: ['SOAP', 'green', 'r'], agents: ['From your agents', 'paper', 'r'], notes: ['From your notes', 'plum', 'r'], money: ['Money', 'amber', 'r'] };
 const COLORS = [['paper', 'Paper'], ['navy', 'Sunrise'], ['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['black', 'Black'], ['blue', 'Blue'], ['plum', 'Plum']];
-const TABS = { plan: 'Plan', training: 'Training', clients: 'Clients', agents: 'Agents', studio: 'Studio', inbox: 'Inbox', focus: 'Focus', money: 'Money', goals: 'Goals', identity: 'Identity', soap: 'SOAP', journal: 'Journal', review: 'Review', settings: 'Settings' };
+const TABS = { plan: 'Plan', notes: 'Notes', training: 'Training', clients: 'Clients', agents: 'Agents', studio: 'Studio', inbox: 'Inbox', focus: 'Focus', money: 'Money', goals: 'Goals', identity: 'Identity', soap: 'SOAP', journal: 'Journal', review: 'Review', settings: 'Settings' };
 const ACCENTS = [['#14233f', 'Navy'], ['#12603c', 'Green'], ['#a3182b', 'FitClub red'], ['#b4531a', 'Sunrise'], ['#6b2f7a', 'Plum'], ['#1f5fae', 'Blue'], ['#17201b', 'Black']];
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, line1 = (v, n) => typeof v === 'string' ? v.trim().slice(0, n || 40) : '';
 /* whatever is stored, what comes out is complete and safe to draw */
 function look() {
   const s = obj((get('look:main') || {}).v), ids = Object.keys(CARDS), order = (Array.isArray(s.order) ? s.order : []).filter((x, i, l) => CARDS[x] && l.indexOf(x) === i), c = obj(s.cards), hm = obj(s.home), cards = {};
   ids.forEach(k => { const o = obj(c[k]); cards[k] = { name: line1(o.name), color: COLORS.some(x => x[0] === o.color) ? o.color : CARDS[k][1], side: o.side === 'l' || o.side === 'r' ? o.side : CARDS[k][2], off: o.off === true && k !== 'one' }; });
-  const tabs = (Array.isArray(s.tabs) ? s.tabs : ['plan', 'money', 'soap']).filter((x, i, l) => TABS[x] && l.indexOf(x) === i).slice(0, 3);
+  const tabs = (Array.isArray(s.tabs) ? s.tabs : ['plan', 'notes', 'money']).filter((x, i, l) => TABS[x] && l.indexOf(x) === i).slice(0, 3);
   const door = (k, col) => { const o = obj(hm[k]); return { name: line1(o.name, 24), note: line1(o.note, 60), color: COLORS.some(x => x[0] === o.color) ? o.color : col }; };
   return { theme: ['light', 'dark', 'sun'].includes(s.theme) ? s.theme : 'light', accent: /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '', size: ['s', 'm', 'l'].includes(s.size) ? s.size : 'm', nums: s.nums === 'plain' ? 'plain' : 'dots', order: [...order, ...ids.filter(k => !order.includes(k))], cards, tabs, home: { line: line1(hm.line, 80), flip: hm.flip === true, fl: door('fl', 'navy'), sb: door('sb', 'green') } };
 }
@@ -601,7 +676,7 @@ const ratio = (p, q) => { const a = lum(p), b = lum(q); return (Math.max(a, b) +
 /* a color he picks is nudged until buttons and lines made of it can be seen on the page */
 function readable(x, bg) { const up = lum(bg) < .2, mix = v => Math.round(up ? v + (255 - v) * .1 : v * .9); for (let i = 0; i < 30 && ratio(x, bg) < 3.2; i++) x = '#' + [1, 3, 5].map(i2 => mix(parseInt(x.slice(i2, i2 + 2), 16)).toString(16).padStart(2, '0')).join(''); return x; }
 function applyLook(p) {
-  const s = look(), dark = s.theme === 'dark' || (s.theme === 'sun' && !C.sun(new Date()).up), r = document.documentElement, night = p === 'home' || p === 'lock';
+  const s = look(), dark = s.theme === 'dark' || (s.theme === 'sun' && !C.sun(new Date()).up), r = document.documentElement, night = ['home', 'lock', 'think'].includes(p);
   r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.size = s.size; r.dataset.nums = s.nums;
   if (s.accent && !night) { const a = readable(s.accent, dark ? '#131c30' : '#f1f3ef'); r.style.setProperty('--accent', a); r.style.setProperty('--accent-ink', ratio(a, '#ffffff') >= ratio(a, '#101828') ? '#ffffff' : '#101828'); } else { r.style.removeProperty('--accent'); r.style.removeProperty('--accent-ink'); }
   const m = $('meta[name=theme-color]'), c = night ? '#070b14' : dark ? '#0a101e' : '#e3e6e1'; if (m && m.content !== c) m.content = c;
@@ -655,7 +730,7 @@ function moneyCard(s) {
   return h`<section aria-labelledby="h-mon"><div class="sh"><h2 id="h-mon">${n}</h2>${hide}</div><a class="moneyrow" href="#money"><span><b class="num">${w.days}</b> ${w.days === 1 ? 'day' : 'days'} to payday</span><span>${usd(w.left)} left<small>${w.due.length ? plural(w.due.length, 'bill') + ' still due' : 'No bills due before then'}</small></span></a></section>`;
 }
 
-SH.more = () => { const on = look().tabs, x = { agents: agNew().length ? agNew().length + ' new' : '', inbox: all('inbox').length ? all('inbox').length + ' to sort' : '', focus: minutesOn(today) ? hm(minutesOn(today)) : '', identity: idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : '', soap: soapDays().some(q => q.date === today) ? 'Done today' : '' };
+SH.more = () => { const on = look().tabs, x = { notes: noteDue().length ? noteDue().length + ' back today' : '', agents: agNew().length ? agNew().length + ' new' : '', inbox: all('inbox').length ? all('inbox').length + ' to sort' : '', focus: minutesOn(today) ? hm(minutesOn(today)) : '', identity: idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : '', soap: soapDays().some(q => q.date === today) ? 'Done today' : '' };
   return ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[...Object.keys(TABS).filter(k => !on.includes(k)).map(k => [k, TABS[k], x[k]]), ['review/trends', 'Stats']].map(([p, t, n]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${n ? h`<small>${n}</small>` : ''}</a>`)}</nav><button type="button" class="btn" data-a="edit">${ic('edit')}Edit how it looks</button>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`]; };
 SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
@@ -691,6 +766,7 @@ SH.goal = a => {
   const g = a.id ? get(a.id) : { title: a.title || '', quarter: /Q/.test(a.date || '') ? a.date : C.quarter(today), next: '' }; if (!g) return null; const y = +today.slice(0, 4), qs = [...new Set([g.quarter, ...[y, y + 1].flatMap(v => [1, 2, 3, 4].map(q => v + '-Q' + q)).filter(q => q >= C.quarter(today))].filter(Boolean))].sort(), tk = a.id ? all('task').filter(t => t.goalId === g.id).sort((x, z) => !!x.done - !!z.done || ord(x, z)) : [];
   return [a.id ? 'Goal' : 'New goal', h`<form class="fields" data-f="goal" data-id="${a.id || ''}">${field('Goal', h`<input name="title" required maxlength="200" value="${g.title}" autocomplete="off">`)}${field('Quarter', h`<select name="quarter">${qs.map(q => h`<option value="${q}" ${q === g.quarter ? h`selected` : ''}>${Q(q)}</option>`)}</select>`)}${field('Next step', h`<input name="next" maxlength="200" value="${g.next}" placeholder="One thing you can do in a sitting" autocomplete="off">`)}<div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn" data-a="goaldone" data-id="${g.id}">${g.done ? 'Not reached yet' : 'Mark as reached'}</button><button type="button" class="btn quiet" data-a="delgoal" data-id="${g.id}">Delete</button>` : ''}</div></form>${tk.length ? h`<h3>Linked tasks</h3><ul class="rows">${tk.slice(0, 20).map(t => taskRow(t, { note: t.date ? dayName(t.date) : '' }))}</ul>` : ''}${a.id ? h`<form class="inline" data-f="goaltask" data-id="${g.id}"><input name="title" aria-label="Add a task to this goal" placeholder="Add a task to this goal" maxlength="300" autocomplete="off"><button class="btn">Add</button></form>` : ''}`];
 };
+SH.stat = a => { const x = get(a.id); if (!x) return null; return [x.name, h`<form class="fields" data-f="stat" data-id2="${x.id}">${field('What and the number', h`<input name="text" value="${x.text}" maxlength="200" required autocomplete="off">`)}${field('Day', h`<input type="date" name="date" value="${x.date}">`)}<div class="acts"><button class="btn go">Save</button><button type="button" class="btn quiet" data-a="statdel" data-id="${x.id}">Delete</button></div></form>`]; };
 SH.slot = a => [a.title, h`<ul class="choose">${a.who.map(w => h`<li><a href="#clients/${encodeURIComponent(refOf(w))}" data-a="closesheet"><span>${w.name}</span></a></li>`)}</ul>`];
 SH.also = a => ['In ' + inl(a.date), h`<ul class="choose">${alsoIn(a.date).map(w => h`<li><a href="#clients/${encodeURIComponent(refOf(w))}" data-a="closesheet"><span>${w.name}</span></a></li>`)}</ul>`];
 SH.flog = a => { const f = a.id ? get(a.id) : { title: '', minutes: '', date: today }; if (!f) return null; return [a.id ? 'Focus time' : 'Add focus time', h`<form class="fields" data-f="flog" data-id="${a.id || ''}">${field('Worked on', h`<input name="title" maxlength="200" value="${f.title}" required autocomplete="off">`)}<div class="two">${field('Minutes', h`<input name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="${f.minutes}">`)}${field('Day', h`<input type="date" name="date" required max="${today}" value="${f.date}">`)}</div><div class="acts"><button class="btn go">Save</button>${a.id ? h`<button type="button" class="btn quiet" data-a="del" data-id="${f.id}">Delete</button>` : ''}</div></form>`]; };
@@ -765,7 +841,7 @@ const typing = () => { const e = document.activeElement; return e && view.contai
 function later() { if (typing() || dlg.open || dragging || moving) { stale = true; return; } paint(); }
 view.addEventListener('focusout', () => setTimeout(() => { if (stale && !typing() && !dlg.open) paint(); }, 0));
 dlg.addEventListener('close', () => { if (stale) paint(); });
-function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
+function grow(t) { if (t.classList.contains('deep')) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
 let toastT = 0, toastFn = null;
 function toast(msg, act, fn) { const t = $('#toast'); toastFn = fn || null; t.innerHTML = val(h`<span>${msg}</span>${act ? h`<button type="button" class="link" data-a="toastact">${act}</button>` : ''}`); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500); }
 function connect() { if (/^#agents\/[^\/]+\/agents-/i.test(location.hash)) { AG.link(location.hash); history.replaceState(null, '', '#agents'); return true; } if (!/^#connect\//.test(location.hash)) return false; const c = C.setup(location.hash); if (c.url && !(meta.sync && meta.sync.on)) ui.con = c; else Sync.msg = c.url ? 'Sync is already on here. Turn it off first to use a different setup link.' : 'That setup link is not complete. Copy it again.'; history.replaceState(null, '', '#settings/sync'); return true; }
@@ -776,6 +852,22 @@ wide.addEventListener('change', later);
 
 /* ================= actions ================= */
 const A = {
+  nkind(e) { ui.nk = e.dataset.v; paint(); const f = $('#nnew'); if (f) f.focus(); }, nfilter(e) { ui.nt = e.dataset.v; paint(); }, nmore() { ui.showN += 40; $('#nlist').innerHTML = val(nList()); }, npush() { ui.push++; view.querySelector('.thinkfoot .ital').textContent = PUSH[ui.push % PUSH.length]; },
+  nshow(e) { ui.nshow = e.dataset.id; paint(); }, nlater(e) { undoable('Back tomorrow', [e.dataset.id], () => edit(e.dataset.id, { due: C.add(today, 1) })); },
+  nrev(e) { const n = get(e.dataset.id); if (!n) return; const had = e.dataset.v === '1', lvl = had ? Math.min(GAPS.length, (n.lvl || 0) + 1) : 0, due = lvl < GAPS.length ? C.add(today, GAPS[lvl]) : ''; ui.nshow = ''; undoable(due ? (had ? 'Good. ' : 'It ') + (had ? 'Back ' : 'comes back ') + inl(due) : 'You know this one. It will not come back.', [n.id], () => edit(n.id, { lvl, due })); },
+  nback(e) { const n = get(e.dataset.id); if (n) edit(n.id, n.due ? { due: '' } : { due: C.add(today, 1), lvl: 0 }); paint(); },
+  naside(e) { flush(); const n = get(e.dataset.id); if (!n) return; edit(n.id, { due: n.due && e.dataset.v !== 'go' ? '' : C.add(today, 1) }); if (e.dataset.v === 'go') location.hash = 'notes'; else paint(); toast(n.due && e.dataset.v !== 'go' ? 'It is open again' : 'Set aside. It is back on Today tomorrow.'); },
+  nstart(e) {
+    flush(); const n = get(e.dataset.id); if (!n) return; const v = e.dataset.v, step = (n.step || '').trim() || (noteSteps(n.id).length ? '' : n.type === 'read' ? (n.use || '').trim() : ''); if (!step) { const i = view.querySelector('[data-p=step]'); i.focus(); return toast('Write the step first.'); }
+    const date = v === '1' ? C.add(today, 1) : today, old = v === 'one' ? oneOf(today) : null, id = 'task:' + uid();
+    undoable(v === 'one' ? 'Set as today’s one thing' : 'On ' + (v === '1' ? 'tomorrow’s' : 'today’s') + ' list', [n.id, id, ...(old ? [old.id] : [])], () => { if (old) edit(old.id, { slot: 'top' }); put({ id, kind: 'task', title: step.slice(0, 300), date, slot: v === 'one' ? 'one' : 'top', done: false, order: nextOrder(), noteId: n.id }); edit(n.id, { status: 'started', step: '', due: n.type === 'read' ? n.due : '' }); });
+  },
+  nstatus(e) { const n = get(e.dataset.id); if (n) undoable(e.dataset.v === 'done' ? 'Done' : e.dataset.v === 'away' ? 'Put away' : 'Open again', [n.id], () => edit(n.id, { status: e.dataset.v, due: e.dataset.v ? '' : n.due })); },
+  ndel(e) { const n = get(e.dataset.id); if (!n) return; location.hash = 'notes'; undoable('Note deleted', [n.id], () => drop(n.id)); },
+  ngoal(e) { flush(); const n = get(e.dataset.id), id = 'goal:' + uid(); if (n) undoable('Goal for ' + Q(C.quarter(today)), [id], () => put({ id, kind: 'goal', title: noteName(n), quarter: C.quarter(today), next: (n.step || '').trim(), done: false, order: Date.now() })); },
+  nask(e) { flush(); const n = get(e.dataset.id); if (!n || !meta.ag) return; const o = agAsk(), id = uid().slice(0, 36); AG.save({ seen: o.seen, asks: { ...o.asks, [id]: { id, at: Date.now(), text: ('Dig into this ' + (NT[n.type] || 'note').toLowerCase() + ' of mine. Tell me what already exists, what the evidence says, what I am missing, and the best first step.\n\n' + noteName(n) + (n.text && n.text !== noteName(n) ? '\n' + n.text : '') + (n.src ? '\nFrom: ' + n.src : '')).slice(0, 2000) } } }); toast('Sent to your agents. The answer shows up in Agents.'); },
+  nclock(e) { flush(); armSound(); const n = get(e.dataset.id); T.start(20, null, noteName(n)); },
+  statdel(e) { closeSheet(); undoable('Number deleted', [e.dataset.id], () => drop(e.dataset.id)); AG.log(); },
   edit() { closeSheet(); ui.edit = true; if (page() !== 'home' && page() !== 'today') location.hash = 'today'; else { paint(); scrollTo(0, 0); } }, editdone() { flushLook(); ui.edit = false; paint(); toast('Saved'); },
   lkset(e) { setLook({ [e.dataset.id]: e.dataset.v }); paint(); reSheet(); }, lkcard(e) { setCard(e.dataset.id, { color: e.dataset.v }); paint(); reSheet(); }, lkhide(e) { const k = e.dataset.id; setCard(k, { off: !look().cards[k].off }); closeSheet(); paint(); },
   lkdoor(e) { const s = look(); setLook({ home: { ...s.home, [e.dataset.id]: { ...s.home[e.dataset.id], color: e.dataset.v } } }); paint(); reSheet(); }, lkflip() { const s = look(); setLook({ home: { ...s.home, flip: !s.home.flip } }); paint(); },
@@ -783,13 +875,14 @@ const A = {
   lkreset() { closeSheet(); undoable('Back to how it came', ['look:main'], () => drop('look:main')); },
   async stcopy(e) { const b = e.dataset.v === 'brief'; try { await navigator.clipboard.writeText(b ? stBrief() : stPart(stIdea(), 'caption')); toast(b ? 'Brief copied. Paste it in Claude with your clips.' : 'Caption copied.'); } catch (x) { toast('Copying was blocked. Try again.'); } },
   agnow() { AG.run(true); }, agall() { ui.agAll = true; paint(); }, agback(e) { const o = agAsk(), q = o.asks[e.dataset.id]; if (q) AG.save({ seen: o.seen, asks: { ...o.asks, [q.id]: { id: q.id, at: q.at, gone: true } } }); paint(); },
-  agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
+  agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt', 'logAt', 'logDirty'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
   skip(e, ev) { ev.preventDefault(); view.focus(); },
   more() { openSheet('more'); }, closesheet() { closeSheet(); }, toastact() { $('#toast').hidden = true; const f = toastFn; toastFn = null; if (f) f(); },
   sheet(e) { openSheet(e.dataset.v, { id: e.dataset.id || '', date: e.dataset.date || '' }); },
   done(e) {
     const t = get(e.dataset.id); if (!t) return; const on = !t.done, g = t.goalId && get(t.goalId); edit(t.id, { done: on, doneAt: on ? Date.now() : 0 });
     if (on && g && g.next && g.next === t.title) { edit(g.id, { next: '' }); toast('Done. What is next for ' + g.title + '?', 'Set it', () => openSheet('goal', { id: g.id })); }
+    if (on && t.noteId && get(t.noteId) && !(g && g.next)) { const n = get(t.noteId); toast('Done. What is next for ' + noteName(n).slice(0, 40) + '?', 'Set it', () => { location.hash = 'notes/' + encodeURIComponent(n.id); }); }
     paint(); reSheet();
   },
   tick(e) { const id = 'tick:' + today + ':' + e.dataset.id; if (get(id)) drop(id); else put({ id, kind: 'tick', date: today, ritualId: e.dataset.id }); paint(); },
@@ -885,13 +978,14 @@ function bringIn(o) {
 function fileAs(id, as) {
   const x = get(id); if (!x) return; const p = read(x.text), title = (p.title || x.text) + (p.title && p.tag && p.tag.toLowerCase() !== 'client' ? ' (' + p.tag[0].toUpperCase() + p.tag.slice(1) + ')' : ''); $('#filed').hidden = true;
   if (as === 'cnote') { const w = p.tag && p.tag.toLowerCase() !== 'client' ? SB.find(p.tag) : null; if (!w) return openSheet('who', { id, tag: p.tag && p.tag.toLowerCase() !== 'client' ? p.tag[0].toUpperCase() + p.tag.slice(1) : '' }); return saveClientNote(id, w); }
-  const made = as + ':' + uid(); let msg = '', o = null;
+  const kind = as === 'idea' || as === 'read' ? 'note' : as, made = kind + ':' + uid(); let msg = '', o = null;
+  if (kind === 'note') { o = newNote(as, x.text); msg = as === 'idea' ? 'In Notes, under Ideas' : 'In Notes. You get asked about it tomorrow.'; }
   if (as === 'task') { o = { title, date: p.date, slot: '', done: false, order: nextOrder() }; msg = 'Task' + (p.date ? ' for ' + inl(p.date) : ' added, no date'); }
   if (as === 'event') { o = { title, date: p.date || today, time: p.time, end: p.end, repeat: '' }; msg = 'Event ' + inl(o.date) + (p.time ? ' at ' + C.clock(p.time) : ', all day'); }
   if (as === 'goal') { o = { title: x.text.trim(), quarter: C.quarter(today), next: '', done: false, order: Date.now() }; msg = 'Goal for ' + Q(o.quarter); }
   if (as === 'jline') { o = { text: x.text.trim(), date: today, at: Date.now() }; msg = 'Added to today’s journal'; }
   if (as === 'spend') { if (!p.spent) return; o = { ...p.spent, date: today, at: Date.now() }; msg = usd(o.amount, true) + ' under ' + o.cat; }
-  undoable(msg, [id, made], () => { put({ id: made, kind: as, ...o }); drop(id); });
+  undoable(msg, [id, made], () => { put({ id: made, kind, ...o }); drop(id); });
 }
 function saveClientNote(id, w) { const x = get(id); if (!x) return closeSheet(); const p = read(x.text), made = 'cnote:' + uid(), text = p.tag ? x.text.replace(/(^|\s)#[\p{L}][\p{L}\p{N}_'’-]*/u, ' ').replace(/\s+/g, ' ').trim() || x.text : x.text; closeSheet(); undoable('Note saved for ' + w.name, [id, made], () => { put({ id: made, kind: 'cnote', athId: w.id || '', name: w.name, text, date: today, at: Date.now() }); drop(id); }); }
 
@@ -931,6 +1025,9 @@ const F = {
   longrun(d) { const m = Math.round(+d.get('minutes')); if (m > 0) { closeSheet(); T.finish(m); } },
   dt(d, f) { put({ id: 'daytype:' + f.dataset.id, kind: 'daytype', n: +d.get('n'), focus: Math.max(0, Math.min(600, Math.round(+d.get('focus') || 0))), who: !!d.get('who') }); closeSheet(); paint(); },
   ritual(d, f) { const o = { name: d.get('name').trim(), types: d.getAll('types') }; if (!o.name) return; if (!o.types.length) return toast('Pick at least one kind of day.'); if (f.dataset.id) edit(f.dataset.id, o); else add('ritual', { ...o, order: Date.now() }); closeSheet(); paint(); },
+  note(d) { const text = d.get('text').trim(), k = ui.nk; if (!text) return $('#nnew').focus(); const n = add('note', newNote(k, text, k === 'read' ? { src: (d.get('src') || '').trim(), page: (d.get('page') || '').trim() } : {})); ui.nd = k === 'read' ? { text: '', src: n.src, page: '' } : { text: '' }; LS.set('note.new', JSON.stringify(ui.nd)); if (document.activeElement) document.activeElement.blur(); paint(); toast(k === 'read' ? 'Saved. You get asked about it tomorrow.' : 'Saved', 'Open', () => { location.hash = 'notes/' + encodeURIComponent(n.id); }); },
+  think(d) { const q = d.get('q').trim(); if (!q) return $('#tq').focus(); const n = add('note', newNote('thought', q)); location.hash = 'think/' + encodeURIComponent(n.id); },
+  stat(d, f) { const text = d.get('text').trim(); if (!text) return; if (!/\d/.test(text)) return toast('Add the number too.'); if (f.dataset.id2) { edit(f.dataset.id2, { text, item: statItem(text), date: C.isDate(d.get('date')) ? d.get('date') : today }); closeSheet(); } else { f.reset(); document.activeElement.blur(); add('stat', addStat({ id: f.dataset.id, name: f.dataset.v }, text)); toast('Saved for ' + f.dataset.v); } AG.log(); paint(); },
   cnote(d, f) { const text = d.get('text').trim(); if (!text) return; f.reset(); document.activeElement.blur(); add('cnote', { athId: f.dataset.id, name: f.dataset.v, text, date: today, at: Date.now() }); paint(); toast('Note saved'); },
   cnedit(d, f) { const text = d.get('text').trim(); if (text) edit(f.dataset.id, { text }); closeSheet(); paint(); },
   who(d, f) { const n = d.get('name').trim(); if (n) saveClientNote(f.dataset.id, SB.find(n) || { id: '', name: n }); },
@@ -1019,14 +1116,19 @@ function autosave(el) {
   if (auto === 'journal') { const id = 'journal:' + date + ':' + p, o = get(id); if ((o ? o.text : '') === v) return; put({ id, kind: 'journal', date, p: +p, q: o && o.text ? o.q : cfg().prompts[+p], text: v }); }
   if (auto === 'soap') { const id = 'soap:' + date, o = get(id); if ((o && o[p] || '') === v) return; const n = { ref: '', s: '', o: '', a: '', p: '', done: false, ...o, id, kind: 'soap', date, [p]: v }; if (!['ref', 's', 'o', 'a', 'p'].some(k => n[k].trim())) drop(id); else put(n); }
   if (auto === 'first') { const id = 'first:' + date, o = get(id), t = v.trim(); if ((o ? o.text : '') !== t) put({ id, kind: 'first', date, text: t }); }
+  if (auto === 'note') { const n = get(el.dataset.id); if (n && (n[p] || '') !== v) edit(n.id, { [p]: v }); }
   if (auto === 'plan') { const o = planOf(date), t = v.trim(); if ((o[p] || '') !== t) put({ block: '', then: '', ...o, id: 'plan:' + date, kind: 'plan', date, [p]: t }); }
   if (auto === 'wins') { const o = get('review:' + date); if ((o && o.wins || '') === v) return; put({ kind: 'review', closed: false, ...o, id: 'review:' + date, week: date, wins: v }); }
   if (auto === 'next') { const id = 'task:week:' + date + ':' + p, o = get(id), t = v.trim(); if ((o ? o.title : '') === t) return; if (!t) drop(id); else put({ date: '', slot: '', done: false, order: nextOrder(), ...o, id, kind: 'task', week: date, title: t }); }
 }
-function flush() { clearTimeout(pendT); const l = [...pend.values()]; pend.clear(); l.forEach(autosave); if (l.length) { if (dlg.open) stale = true; const s = $('#saved'); if (s) s.textContent = 'Saved.'; } }
+const typed = () => { const l = [...pend.values()].map(t => ({ d: { ...t.dataset }, v: t.value })); if (l.length) LS.set('typing', JSON.stringify(l)); else LS.del('typing'); };
+function replay() { let l = []; try { l = JSON.parse(LS.get('typing') || '[]'); } catch (e) {} if (Array.isArray(l)) l.forEach(x => { if (x && x.d && typeof x.v === 'string') try { autosave({ dataset: x.d, value: x.v }); } catch (e) {} }); LS.del('typing'); }
+function flush() { clearTimeout(pendT); const l = [...pend.values()]; pend.clear(); l.forEach(autosave); if (l.length) LS.del('typing'); if (l.length) { if (dlg.open) stale = true; const s = $('#saved'); if (s) s.textContent = 'Saved.'; } }
 document.addEventListener('input', e => { const t = e.target;
   if (t.tagName === 'TEXTAREA') grow(t);
-  if (t.dataset.auto) { pend.set(keyOf(t), t); clearTimeout(pendT); pendT = setTimeout(flush, 400); }
+  if (t.dataset.auto) { pend.set(keyOf(t), t); typed(); clearTimeout(pendT); pendT = setTimeout(flush, 400); }
+  if (t.closest && t.closest('form[data-f=note]')) { const f = t.form; ui.nd = { text: f.elements.text.value, ...(f.elements.src ? { src: f.elements.src.value, page: f.elements.page.value } : {}) }; LS.set('note.new', JSON.stringify(ui.nd)); }
+  if (t.id === 'nq') { ui.nq = t.value; $('#nlist').innerHTML = val(nList()); }
   if (t.id === 'sq') { ui.sq = t.value; $('#slist').innerHTML = val(sList()); }
   if (t.id === 'jq') { ui.q = t.value; $('#jlist').innerHTML = val(jList()); }
   if (t.id === 'exname') { ui.ex.name = t.value; const r = exLog(t.value).find(l => l.id !== ui.ex.id), n = exNames().filter(x => !t.value || (exKey(x).includes(exKey(t.value)) && exKey(x) !== exKey(t.value))).slice(0, 6); $('#exnames').innerHTML = val(n.map(x => h`<button type="button" class="pick" data-a="exname" data-v="${x}">${x}</button>`)); $('#exlast').innerHTML = val(r ? h`Last time, ${shortDate(r.date)}: <b>${liftText(r)}</b>` : t.value.trim() ? 'First time logging this.' : ''); }
@@ -1039,8 +1141,13 @@ function capHint() { const p = read(cap.value), t = cap.value.trim() && !cap.val
 function capture() {
   const lines = cap.value.split('\n').map(s => s.trim()).filter(Boolean); if (!lines.length) { cap.focus(); return; }
   const now = Date.now(), l = write(lines.map((text, i) => ({ id: 'inbox:' + uid(), kind: 'inbox', text: text.slice(0, 2000), at: now + lines.length - i })));
+  const filed = l.map(x => { const m = /^(idea|read|reading|thought)\s*[:\-]\s*(.+)$/is.exec(x.text), s = m ? null : statOf(x.text); if (!m && !s) return null; const id = (m ? 'note:' : 'stat:') + uid(); return { x, id, rec: m ? { kind: 'note', ...newNote({ i: 'idea', r: 'read', t: 'thought' }[m[1][0].toLowerCase()], m[2]) } : { kind: 'stat', ...addStat(s.who, s.text) } }; }).filter(Boolean);
   cap.value = ''; LS.del('draft'); grow(cap); capHint(); cap.blur(); document.body.classList.remove('capping'); ui.inbox = 0;
   const f = $('#filed');
+  if (filed.length) {
+    f.hidden = true; const one1 = filed[0].rec; undoable(filed.length > 1 ? plural(filed.length, 'line') + ' filed' : one1.kind === 'stat' ? 'Saved for ' + one1.name : 'Saved as ' + (one1.type === 'read' ? 'a reading note' : one1.type === 'idea' ? 'an idea' : 'a thought'), filed.flatMap(y => [y.x.id, y.id]), () => filed.forEach(y => { put({ id: y.id, ...y.rec }); drop(y.x.id); }));
+    if (filed.some(y => y.rec.kind === 'stat')) AG.log(); return;
+  }
   if (page() === 'focus' || page() === 'lock') toast('Parked in your Inbox. Back to it.');
   else if (l.length === 1 && page() !== 'inbox') { const p = read(l[0].text); f.innerHTML = val(h`<div class="filedtop"><span>In your Inbox. Turn it into</span><button type="button" class="ib" data-a="filedx" aria-label="Leave it in the Inbox">${ic('close')}</button></div>${fileButtons(l[0].id, p)}`); f.hidden = false; clearTimeout(capture.t); capture.t = setTimeout(() => { if (!f.contains(document.activeElement)) f.hidden = true; }, 12000); }
   else if (l.length > 1) toast(l.length + ' lines saved to your Inbox');
@@ -1166,7 +1273,7 @@ const LOCAL_BRAIN = 'fctsb_fct_brain_v1';
 const SB = {
   msg: '', busy: false, roster: [],
   local() { try { return !!localStorage.getItem(LOCAL_BRAIN); } catch (e) { return false; } },
-  names() { const m = new Map(); SB.roster.forEach(p => m.set(p.id, p)); const c = meta.sbCache; if (c) Object.values(c.people).forEach(p => m.set(p.id, { id: p.id, name: p.name })); return [...m.values()].sort((a, b) => a.name < b.name ? -1 : 1); },
+  names() { const m = new Map(); const c = meta.sbCache; (SB.roster.length ? SB.roster : c && c.roster || []).forEach(p => m.set(p.id, p)); if (c) Object.values(c.people).forEach(p => m.set(p.id, { id: p.id, name: p.name })); return [...m.values()].sort((a, b) => a.name < b.name ? -1 : 1); },
   find(n) { const L = SB.names().map(p => { const x = p.name.split(' '); return { first: x[0], last: x.slice(1).join(' '), p }; }), a = C.matchAthlete(L, n); if (a) return a.p; const k = all('cnote').find(x => exKey(x.name) === exKey(n)); return k ? { id: k.athId || '', name: k.name } : null; },
   link(o) {
     SB.msg = ''; if (o.mode === 'code' && (sameCode(o.code, meta.sync && meta.sync.code) || C.CODE.test(o.code.toLowerCase()))) { SB.msg = 'That is a First Light sync code. Enter the code from Second Brain instead.'; return paint(); }
@@ -1180,7 +1287,7 @@ const SB = {
       let d; if (s.mode === 'local') { const v = localStorage.getItem(LOCAL_BRAIN); d = v ? JSON.parse(v) : {}; } else d = await fetchState(s.url, s.code);
       const c = C.classify(d); if (!meta.sb || meta.sb.code !== s.code) return;
       if (c.type === 'moved') { setMeta('sb', { ...s, needCode: true }); msg = 'Second Brain has a new code. Enter it in Settings to keep reading.'; }
-      else if (c.type === 'coaching' && Array.isArray(c.state.athletes)) { const x = C.fromBrain(c.state, today); SB.roster = c.state.athletes.filter(a => a && a.id).map(a => ({ id: String(a.id), name: ((a.first || '') + ' ' + (a.last || '')).trim() })); setMeta('sbCache', { at: Date.now(), days: x.days, people: x.people }); if (loud) toast('Second Brain is up to date'); }
+      else if (c.type === 'coaching' && Array.isArray(c.state.athletes)) { const x = C.fromBrain(c.state, today); SB.roster = c.state.athletes.filter(a => a && a.id).map(a => ({ id: String(a.id), name: ((a.first || '') + ' ' + (a.last || '')).trim() })); setMeta('sbCache', { at: Date.now(), days: x.days, people: x.people, roster: SB.roster }); if (loud) toast('Second Brain is up to date'); }
       else if (c.type === 'ok') msg = 'That code belongs to First Light, not Second Brain.'; else msg = 'No coaching data was found there. Check the code.';
       if (msg && first && c.type !== 'moved') setMeta('sb', null);
     } catch (e) { msg = meta.sbCache ? 'Could not reach Second Brain. Showing what was last read.' : 'Could not reach Second Brain. Check the address and try again.'; if (first && !meta.sbCache) setMeta('sb', null); }
@@ -1196,6 +1303,14 @@ const AG = {
   link(t) { const l = C.agentLink(t); if (!l) { AG.msg = 'That is not an agents link. Copy the whole thing and paste it again.'; return false; } AG.msg = ''; setMeta('ag', l); AG.run(true); return true; },
   save(o) { setMeta('agAsk', o); setMeta('agDirty', true); AG.run(); },
   see(id) { const o = agAsk(); if (o.seen[id] || !agFeed().items.some(x => x.id === id)) return false; AG.save({ asks: o.asks, seen: { ...o.seen, [id]: Date.now() } }); return true; },
+  /* client numbers: joined record by record with what is up there, so two devices never erase each other */
+  log() { setMeta('logDirty', true); AG.run(); },
+  async sendLog(l) {
+    const far = C.logFeed(await fetchState(l.url, l.code + '-log')); if (!far) throw new Error('log'); const old = C.add(today, -400), at = Date.now(), here = [...recs.values()].filter(r => r.kind === 'stat' && (r.deleted || r.date >= old));
+    if (mergeIn(far)) { setMeta('dirty', true); Sync.soon(); later(); } const m = new Map(far.map(r => [r.id, r])); let need = false; here.forEach(r => { const w = C.pick(m.get(r.id), r); if (!C.same(w, m.get(r.id))) { need = true; m.set(r.id, w); } });
+    if (need) { const p = await fetch(l.url + '/state?code=' + encodeURIComponent(l.code + '-log'), { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined, body: JSON.stringify({ app: 'agents-log', v: 1, stats: Object.fromEntries(m) }) }); if (!p.ok) throw new Error('HTTP ' + p.status); }
+    const more = all('stat').some(r => r.updatedAt > at); setMeta('logAt', at); setMeta('logDirty', more); if (need && page() === 'clients') later();
+  },
   async run(loud) {
     const l = meta.ag; if (!l) return; if (AG.busy) { AG.again = true; return; } if (!navigator.onLine) { if (loud) toast('You are offline. Showing the last reports.'); return; }
     AG.busy = true; if (loud) later();
@@ -1206,11 +1321,12 @@ const AG = {
       const o = C.agentJoin(far, agAsk(), Date.now()), moved = !C.agentSame(o, agAsk()); if (moved) setMeta('agAsk', o);
       if (!C.agentSame(o, far)) { const p = await fetch(l.url + '/state?code=' + encodeURIComponent(l.code + '-ask'), { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined, body: JSON.stringify({ app: 'agents-ask', v: 1, asks: o.asks, seen: o.seen }) }); if (!p.ok) throw new Error('HTTP ' + p.status); }
       const was = meta.agDirty; if (was && C.agentSame(o, agAsk())) setMeta('agDirty', false);
+      if (meta.logDirty || !meta.logAt || Date.now() - meta.logAt > 6e5) await AG.sendLog(l);
       AG.msg = ''; if (loud) toast('Agents checked'); if (news || moved || was || page() === 'agents') later();
     } catch (e) { if (loud) AG.msg = 'Could not reach the agents. Showing the last reports. Anything you asked is saved here.'; }
     finally { AG.busy = false; if (loud) later(); if (AG.again) { AG.again = false; AG.run(); } }
   },
-  maybe() { if (meta.ag && (meta.agDirty || Date.now() - (meta.agAt || 0) > 3e5)) AG.run(); }
+  maybe() { if (meta.ag && (meta.agDirty || meta.logDirty || Date.now() - (meta.agAt || 0) > 3e5)) AG.run(); }
 };
 /* opening a report marks it read */
 view.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.ag || !d.isConnected) return; if (ui.agOpen) ui.agOpen[d.open ? 'add' : 'delete'](d.dataset.ag); if (d.open && AG.see(d.dataset.ag)) d.classList.remove('is-new'); }, true);
@@ -1218,7 +1334,7 @@ view.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.
 /* ================= clock, wake-ups, updates ================= */
 function wake() { const d = C.today(); if (d !== today) { today = d; ui.fullDay = ui.moreTops = false; flush(); paychecks(); if (typing() || dlg.open) stale = true; else paint(); SB.maybe(); } T.tick(); }
 let minute = '';
-setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (['home', 'today', 'lock'].includes(page()) && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0) { SB.maybe(); AG.maybe(); } } } }, 1000);
+setInterval(() => { wake(); const m = C.nowTime(); if (m !== minute) { minute = m; if (['home', 'today', 'lock'].includes(page()) && !document.hidden) later(); if (!document.hidden) { Sync.run(); if (+m.slice(3) % 5 === 0 || meta.logDirty || meta.agDirty) { SB.maybe(); AG.maybe(); } } } }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { wake(); Sync.run(); SB.maybe(); AG.maybe(); checkUpdate(); } });
 window.addEventListener('pagehide', flush); window.addEventListener('pageshow', e => { if (e.persisted) { wake(); paint(); } });
 window.addEventListener('focus', () => { if (!meta.sync || Date.now() - (meta.sync.at || 0) > 15000) Sync.run(); });
@@ -1237,7 +1353,7 @@ async function worker() {
 }
 (async function () {
   try { await load(); } catch (e) { DB.bad = true; }
-  today = C.today(); minute = C.nowTime(); connect(); cap.value = LS.get('draft') || ''; paychecks(); paint(); grow(cap); capHint(); toPart();
+  today = C.today(); minute = C.nowTime(); connect(); cap.value = LS.get('draft') || ''; replay(); paychecks(); paint(); grow(cap); capHint(); toPart();
   document.body.dataset.ready = '1'; await worker(); if (recs.size) askPersist(); Sync.run(); SB.maybe(); AG.maybe();
 })();
 })();
