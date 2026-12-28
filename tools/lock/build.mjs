@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const L=globalThis.SBLOCK, HERE=path.dirname(fileURLToPath(import.meta.url)), ROOT=path.resolve(HERE,'../..');
 const [,,out,prev]=process.argv; if(!out)throw new Error('Give an output folder');
-const LOCKED=['index.html','programs.html','film'], OPEN=['manifest.json','apple-touch-icon.png','icon-192.png','icon-512.png','glass-bg.jpg','speed.html','identity.html','daily'];
+const LOCKED=['index.html','programs.html','film'], OPEN=['manifest.json','apple-touch-icon.png','icon-192.png','icon-512.png','speed.html','identity.html','daily'];
 const code=(await readFile(path.join(HERE,'lock-code.txt'),'utf8')).trim(), {pub}=L.parse(code);
 const walk=async p=>{const s=await stat(path.join(ROOT,p));if(!s.isDirectory())return [p];const o=[];for(const n of (await readdir(path.join(ROOT,p))).sort())o.push(...await walk(p+'/'+n));return o;};
 const STATE=path.join(HERE,'sealed.json'); let old={};try{old=JSON.parse(await readFile(STATE,'utf8'));}catch(e){}
