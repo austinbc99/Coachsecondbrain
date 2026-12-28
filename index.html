@@ -23624,7 +23624,7 @@ const G5=['Mia','Alexa Van Aken','Liv DiBlasi','Adrianna Loschiavo','Alexa Losch
 const D=window.DAYS={ver:'1.0',
   list:{
     '2026-12-28':[
-      {t:'10:00',who:['Ryder Brady','Nolan'],note:'60 min. A third name is cut off on the schedule.'},
+      {t:'10:00',who:['Leighton Brady'],note:'60 min. Booked as Ryder + Nolan (shared profile).'},
       {t:'11:00',who:['Chase Powers'],note:'60 min.'},
       {t:'12:00',who:G5,note:'60 min small group. Booked as Mia / Alexa.'},
       {t:'1:00',who:['Leah Larit'],note:'60 min. Week 4 retest: tests first.'},
@@ -23644,9 +23644,10 @@ D.publish=function(date){
   const cur=S.schedule[date];
   if(cur&&cur.src!=='claude')return false;                                    // he typed or edited this day himself
   if(cur&&JSON.stringify(cur.slots)===JSON.stringify(slots))return false;
+  const idsOf=l=>(l||[]).reduce((o,x)=>o.concat(DS.resolve(x).filter(y=>y.a).map(y=>y.a.id)),[]),now=idsOf(slots),gone=cur?idsOf(cur.slots).filter(i=>!now.includes(i)):[];
   S.schedule[date]={id:date,date,src:'claude',slots:JSON.parse(JSON.stringify(slots))};
-  const p=TD.plan(date)||{},ids=(p.ids||[]).slice(),had=ids.length+(p.gids||[]).length;
-  if(had){let n=0;slots.forEach(s=>DS.resolve(s).forEach(x=>{if(x.a&&!ids.includes(x.a.id)){ids.push(x.a.id);n++;}}));if(n)TD.setPlan(ids,p.gids||[],date);}
+  const p=TD.plan(date)||{},all=(p.ids||[]).slice(),ids=all.filter(i=>!gone.includes(i)),had=all.length+(p.gids||[]).length;   // a name corrected in chat comes off the day
+  if(had){let n=all.length-ids.length;slots.forEach(s=>DS.resolve(s).forEach(x=>{if(x.a&&!ids.includes(x.a.id)){ids.push(x.a.id);n++;}}));if(n)TD.setPlan(ids,p.gids||[],date);}
   return true;
 };
 D.pin=function(date){
