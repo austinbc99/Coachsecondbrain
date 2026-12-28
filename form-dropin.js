@@ -30,16 +30,18 @@ const put=(st,v)=>tx(st,'readwrite',o=>o.put(v)), del=(st,id)=>tx(st,'readwrite'
 const pics={};
 
 /* ---------- add clips ---------- */
-FC.add=async function(files){
+FC.add=async function(files){const fresh=[];
   const last=FC.q[FC.q.length-1]||JSON.parse(localStorage.getItem('fc_last')||'{}');let bad=0;
   for(const f of [...files]){
-    const kind=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name)?'video':/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'photo':'';
+    let kind=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name)?'video':/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)?'photo':'';
+    if(!kind&&!f.type&&f.size>4e6)kind='video';
     if(!kind){bad++;continue;}
     const it={id:nid(),file:f,kind,athId:last.athId&&ath(last.athId)?last.athId:'',ex:last.ex||'',other:last.other||'',at:Date.now(),msg:''};
-    FC.q.push(it);try{await put('q',{id:it.id,file:f,kind,athId:it.athId,ex:it.ex,other:it.other,at:it.at});}catch(e){it.loose=true;}
+    FC.q.push(it);fresh.push(it);
   }
   if(bad&&typeof toast==='function')toast('Videos and photos only');
-  FC.paintQ();
+  FC.paintQ();const box=$('fc-q');if(fresh.length&&box&&box.scrollIntoView)box.scrollIntoView({behavior:'smooth',block:'nearest'});
+  for(const it of fresh)if(FC.q.includes(it))try{await put('q',{id:it.id,file:it.file,kind:it.kind,athId:it.athId,ex:it.ex,other:it.other,at:it.at});if(!FC.q.includes(it))await del('q',it.id);}catch(e){it.loose=true;}   // the clip is on screen first, then copied
 };
 const keepQ=it=>{try{localStorage.setItem('fc_last',JSON.stringify({athId:it.athId,ex:it.ex,other:it.other}));}catch(e){}if(!it.loose)put('q',{id:it.id,file:it.file,kind:it.kind,athId:it.athId,ex:it.ex,other:it.other,at:it.at}).catch(()=>{it.loose=true;});};
 FC.set=function(id,k,v){const it=FC.q.find(x=>x.id===id);if(!it)return;it[k]=v;it.msg='';keepQ(it);if(k!=='other')FC.paintQ();};
@@ -125,7 +127,7 @@ FC.go=async function(){
     try{
       const {c,pic}=await FC.scan(it,say);
       pics[c.id]=pic;try{await put('pic',pic);}catch(e){}
-      store()[c.id]=c;FC.trim();persist();FC.open[c.id]=1;done++;
+      store()[c.id]=c;FC.trim();persist();if(it.kind==='video'&&window.VID){say(1,'Saving the video');const no=await VID.save(it.file,{id:c.id,athId:c.athId,athName:c.athName,ex:c.ex,date:c.date});if(no){c.novid=no;persist();}}FC.open[c.id]=1;done++;
       FC.q=FC.q.filter(x=>x.id!==it.id);if(it.url)URL.revokeObjectURL(it.url);await del('q',it.id).catch(()=>{});
       FC.who='';FC.paintList();
     }catch(e){console.warn('[FC]',e);it.on=false;it.err=(e&&e.message||'It did not work')+(navigator.onLine===false||/load|fetch|network/i.test(String(e&&e.message))?' The body model needs a connection the first time.':'');}
@@ -140,7 +142,7 @@ FC.trim=()=>FC.all().filter(c=>c.full).slice(80).forEach(c=>{delete c.full;});
 /* ---------- his call, and Claude's eyes when he asks ---------- */
 FC.call=function(id,v){const c=store()[id];if(!c)return;const n=($('fcn-'+id)||{}).value;c.coach=c.coach&&c.coach.v===v?{...c.coach,v:''}:{...(c.coach||{}),v,date:dayOf()};if(n!=null)c.coach.note=n.trim();persist();FC.paintList();};
 FC.note=function(id,t){const c=store()[id];if(!c)return;c.coach={...(c.coach||{}),note:String(t).trim().slice(0,600),date:dayOf()};persist();};
-FC.remove=function(id){if(!confirm('Delete this form check?'))return;try{if(window.RX&&RX.sync)RX.sync.tombstone('formChecks',id);}catch(e){}delete store()[id];del('pic',id).catch(()=>{});persist();FC.paintList();};
+FC.remove=function(id){if(!confirm(window.VID&&VID.has(id)?'Delete this form check and its video?':'Delete this form check?'))return;if(window.VID&&VID.has(id))VID.drop(id).catch(()=>{});try{if(window.RX&&RX.sync)RX.sync.tombstone('formChecks',id);}catch(e){}delete store()[id];del('pic',id).catch(()=>{});persist();FC.paintList();};
 const key=()=>typeof _apiKey!=='undefined'&&_apiKey;
 FC.ask=async function(id){
   const c=store()[id],p=pics[id];if(!c||!p||!p.raw.length||!key())return;const b=$('fca-'+id);if(b){b.disabled=true;b.textContent='Claude is looking';}
@@ -159,9 +161,9 @@ FC.ask=async function(id){
 /* ---------- screens ---------- */
 const CSS=`#fc{--fl:rgba(255,255,255,.14);font:400 15px/1.45 var(--gl-disp,-apple-system),system-ui,sans-serif;margin-bottom:18px}
 #fc *{letter-spacing:normal;box-sizing:border-box}#fc h3{font-weight:600;font-size:19px;line-height:1.25;margin:0;color:var(--text)}#fc p{margin:0}
-#fc .fc-soft{color:var(--text2);font-size:14px}#fc .fc-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:170px;padding:22px;border:1.5px dashed var(--fl);border-radius:20px;text-align:center;cursor:pointer}
+#fc .fc-soft{color:var(--text2);font-size:14px}#fc .fc-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:170px;padding:22px;border:1.5px dashed var(--fl);border-radius:20px;text-align:center}
 #fc .fc-add.over{border-color:#5fe3a6}#fc .fc-add b{font-weight:600;font-size:21px;color:var(--text)}#fc .fc-add:focus-within{outline:2px solid #5fe3a6;outline-offset:2px}
-#fc .fc-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+html body #fc label.fc-w{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--fl);font:600 16px/1 var(--gl-disp,-apple-system),system-ui,sans-serif!important;color:var(--text)!important;cursor:pointer;position:relative}html body #fc label.fc-w.go{background:#f4f1ea;color:#14201b!important}html body #fc label.fc-w:focus-within{outline:2px solid #5fe3a6;outline-offset:2px}#fc .fc-ways{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 4px}#fc .fc-add b.fc-pl{font-size:inherit}#fc .fc-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #fc .fc-row{display:grid;grid-template-columns:84px 1fr;gap:14px;padding:16px 0;border-top:1px solid var(--fl)}#fc .fc-th{width:84px;height:104px;border-radius:14px;object-fit:cover;background:#0004;display:block}
 #fc .fc-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}#fc label.fc-l{display:block;font-size:13px;color:var(--text2)}
 #fc select,#fc input[type=text],#fc input[type=number],#fc textarea{width:100%;min-height:46px;margin-top:4px;padding:9px 12px;font:inherit;font-size:16px;border-radius:12px}
@@ -176,7 +178,7 @@ const CSS=`#fc{--fl:rgba(255,255,255,.14);font:400 15px/1.45 var(--gl-disp,-appl
 #fc table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}#fc td{padding:9px 8px 9px 0;border-top:1px solid var(--fl);vertical-align:top;font-size:15px;color:var(--text)}#fc td:nth-child(2){font-weight:600;white-space:nowrap}#fc details{margin-top:14px}#fc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 #fc .fc-call{margin-top:16px;padding-top:14px;border-top:1px solid var(--fl)}#fc .fc-ai{margin-top:14px;padding:14px;border-radius:16px;background:rgba(255,255,255,.05)}
 @media (max-width:700px){#fc .fc-body{grid-template-columns:1fr}#fc .fc-pic{max-height:380px}#fc .fc-row{grid-template-columns:64px 1fr}#fc .fc-th{width:64px;height:84px}#fc .fc-add{min-height:140px}}
-html body #fc label{font:400 14px/1.4 var(--gl-disp,-apple-system),system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}html body #fc label.fc-add b{font-size:22px}#fc summary::before{content:'';width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg);margin-right:12px;flex:none}#fc details[open] summary::before{transform:rotate(45deg)}@media (max-width:899px){html #nav .tab[data-page=form]{display:none!important}}`;
+html body #fc label{font:400 14px/1.4 var(--gl-disp,-apple-system),system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}#fc .fc-add>b{font-size:22px}#fc summary::before{content:'';width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg);margin-right:12px;flex:none}#fc details[open] summary::before{transform:rotate(45deg)}@media (max-width:899px){html #nav .tab[data-page=form]{display:none!important}}`;
 const vTag=v=>'<span class="fc-v" data-v="'+v+'" style="color:'+V[v][1]+'"><i></i>'+V[v][0]+'</span>';
 const opts=(sel)=>'<option value="">Pick athlete</option>'+(S.athletes||[]).slice().sort((a,b)=>name(a).localeCompare(name(b))).map(a=>'<option value="'+esc(a.id)+'"'+(a.id===sel?' selected':'')+'>'+esc(name(a))+'</option>').join('');
 FC.paintQ=function(){
@@ -199,7 +201,7 @@ function card(c){
   let h='<article class="fc-c"><button type="button" class="fc-top" aria-expanded="'+!!op+'" onclick="FC.tog('+i+')"><span><h3>'+esc(c.athName||'No athlete')+'</h3><span class="fc-soft">'+esc(c.ex)+', '+esc(nice(c.date))+'</span></span>'+vTag(V[v]?v:'none')+'</button>';
   if(!op)return h+'</article>';
   const src=p&&(p.marked||p.raw[0]);
-  h+='<div class="fc-body"><div>'+(src?'<img class="fc-pic" alt="'+esc(c.ex)+' with the joints marked" src="'+src+'">':'<p class="fc-soft">'+(p===undefined?'Loading the picture':'The picture is on the device that scanned it.')+'</p>')+(c.rep&&c.reps>1&&src?'<p class="fc-soft" style="margin-top:6px">Rep '+c.rep+' of '+c.reps+'</p>':c.pos?'<p class="fc-soft" style="margin-top:6px">Position: '+esc(c.pos)+'</p>':'')+'</div><div>';
+  h+='<div class="fc-body"><div>'+(src?'<img class="fc-pic" alt="'+esc(c.ex)+' with the joints marked" src="'+src+'">':'<p class="fc-soft">'+(p===undefined?'Loading the picture':'The picture is on the device that scanned it.')+'</p>')+(window.VID&&VID.has(c.id)?'<button type="button" style="width:100%;margin-top:10px" onclick="VID.play('+i+')">Play the video</button>':c.novid?'<p class="fc-soft" style="margin-top:8px">'+esc(c.novid)+'</p>':'')+(c.rep&&c.reps>1&&src?'<p class="fc-soft" style="margin-top:6px">Rep '+c.rep+' of '+c.reps+'</p>':c.pos?'<p class="fc-soft" style="margin-top:6px">Position: '+esc(c.pos)+'</p>':'')+'</div><div>';
   if(mine&&c.verdict!=='none'&&mine!==c.verdict)h+='<p class="fc-soft">Your call. The scan said: '+V[c.verdict][0].toLowerCase()+'.</p>';
   if(c.why&&!(c.ai&&c.verdict==='none'))h+='<p>'+esc(c.why)+'</p>';
   if(c.fixes.length)h+='<h3>'+(c.verdict==='fix'?'What to change':'Tighten up')+'</h3><ol>'+c.fixes.map(f=>'<li><b>'+esc(f.head)+'</b>'+esc(f.body)+'</li>').join('')+'</ol>';
@@ -225,9 +227,9 @@ function mount(){
   const box=$('pages');if(!box)return false;if($('fc'))return true;
   if(!$('fc-css')){const st=document.createElement('style');st.id='fc-css';st.textContent=CSS;document.head.appendChild(st);}
   const pg=document.createElement('div');pg.className='page';pg.id='pg-form';
-  pg.innerHTML='<div class="ph"><div><div class="ph-title">Form check</div></div></div><div id="fc" class="card"><label class="fc-add" id="fc-add"><b>Add videos or photos</b><span class="fc-soft">Pick the athlete and exercise, and it tells you if the form is good or what to change.<br>Film straight from the side, hip height, whole body in the shot. First 30 seconds count.</span><input class="fc-in" id="fc-in" type="file" accept="video/*,image/*" multiple></label><div id="fc-q"></div><div id="fc-list"></div></div>';
+  pg.innerHTML='<div class="ph"><div><div class="ph-title">Form check</div></div></div><div id="fc" class="card"><div class="fc-add" id="fc-add"><b>Add videos or photos</b><span class="fc-soft">Pick the athlete and exercise, and it tells you if the form is good or what to change.<br>Film straight from the side, hip height, whole body in the shot. First 30 seconds count.</span><div class="fc-ways"><label class="fc-w go"><span>Videos from Photos</span><input class="fc-in" id="fc-in" type="file" accept="video/*" multiple></label><label class="fc-w"><span>Record now</span><input class="fc-in" id="fc-rec" type="file" accept="video/*" capture="environment"></label><label class="fc-w"><span>Pictures</span><input class="fc-in" id="fc-img" type="file" accept="image/*" multiple></label></div><span class="fc-soft">If your iPad shows a menu, tap <b class="fc-pl">Photo Library</b>.</span></div><div id="fc-q"></div><div id="fc-list"></div></div>';
   box.appendChild(pg);
-  $('fc-in').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';FC.add(f);});
+  ['fc-in','fc-rec','fc-img'].forEach(k=>$(k).addEventListener('change',e=>{const f=[...e.target.files];FC.add(f);e.target.value='';}));
   const z=$('fc-add');['dragover','dragenter'].forEach(n=>z.addEventListener(n,e=>{e.preventDefault();z.classList.add('over');}));['dragleave','drop'].forEach(n=>z.addEventListener(n,()=>z.classList.remove('over')));z.addEventListener('drop',e=>{e.preventDefault();FC.add(e.dataTransfer.files);});
   every('q').then(l=>{(l||[]).sort((a,b)=>a.at-b.at).forEach(x=>{if(!FC.q.some(q=>q.id===x.id)&&!store()[x.id])FC.q.push({...x,msg:''});});FC.paintQ();},()=>{});
   FC.paintQ();FC.paintList();return true;
