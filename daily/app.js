@@ -1,7 +1,7 @@
-/* First Light app. daily-version: 2027.6.0 */
+/* First Light app. daily-version: 2027.7.0 */
 (function () {
 'use strict';
-const C = window.Core, VERSION = '2027.6.0';
+const C = window.Core, VERSION = '2027.7.0';
 const $ = s => document.querySelector(s), view = $('#view'), dlg = $('#sheet');
 
 /* ================= safe markup: everything put into h`` is escaped unless it is already markup ================= */
@@ -494,6 +494,22 @@ PAGES.agents = r => {
   <div class="col"><section><h2>The team</h2><ul class="log agteam">${TEAM.map(([id, n, w, hrs]) => { const b = f.beats[id], late = b && Date.now() - b.at > hrs * 36e5; return h`<li><span>${n}<small>${w}</small><small class="${late ? 'late' : ''}">${b ? (late ? 'Late. Last ran ' : 'Last ran ') + ago(b.at).replace('Yesterday', 'yesterday') + (b.note ? '. ' + b.note : '') : 'Has not run yet'}</small></span></li>`; })}</ul><p class="soft note">They read and suggest. They never change a program, message anyone or post.</p><button type="button" class="link" data-a="agoff">Disconnect on this device</button></section></div></div>`;
 };
 
+/* ----- studio: from an idea to a finished reel. Clips never pass through this app ----- */
+const EDITOR = 'https://claude.ai/artifact/8Wqdc4TfXVfEJ9fsBSHt1G';
+const stIdea = () => agFeed().items.find(x => x.agent === 'content' && x.parts.length) || null;
+const stPart = (x, n) => { const p = x && x.parts.find(y => y.h.toLowerCase() === n); return p ? p.text || p.list.join('\n') : ''; };
+const stBrief = () => { const x = stIdea(), mine = (LS.get('reel') || '').trim(), shots = stPart(x, 'film'), cap = stPart(x, 'caption'), on = stPart(x, 'on screen'); const use = !mine && x;
+  return ['Edit a reel from the clips I am attaching and send me back the finished MP4.', 'What it is: ' + (mine || (x ? x.title.replace(/^Post idea:\s*/i, '') : 'pick the strongest moments')) + '.', use && shots ? 'Shots I planned:\n' + shots : '', use && on ? 'Text on screen: ' + on : '',
+    'Format: 9:16, 1080 x 1920, 10 to 20 seconds. Keep the athlete in frame the whole time. Cut on the beat at about 120 BPM and leave the sound off so I can add a song in Instagram.', 'Look: my usual grade. Real blacks, true skin and turf color, not faded. Play at real speed unless a rep clearly needs slow motion.', 'Text: plain and short. No emoji, no hype. No athlete names, schools or commitments.', use && cap ? 'Caption to go with it:\n' + cap : 'Write a plain caption, how I would say it in person.', 'Check the frames yourself before you send it.'].filter(Boolean).join('\n\n'); };
+PAGES.studio = () => { const x = stIdea(), cap = stPart(x, 'caption'), shots = x && x.parts.find(p => p.h.toLowerCase() === 'film');
+  return h`${head('Studio', 'From an idea to a finished reel.')}<div class="cols"><div class="col">
+  <section class="card"><h2>${x ? x.title.replace(/^Post idea:\s*/i, '') : 'Next post idea'}</h2>${x ? h`<p class="soft">${agentName('content')}, ${ago(x.at)}</p>${x.lead ? h`<p>${x.lead}</p>` : ''}${shots && shots.list.length ? h`<h3>Film</h3><ul class="aglist">${shots.list.map(s => h`<li>${s}</li>`)}</ul>` : ''}${cap ? h`<h3>Caption</h3><p class="pre">${cap}</p><button type="button" class="btn sm" data-a="stcopy" data-v="caption">Copy caption</button>` : ''}`
+    : h`<p class="soft">${meta.ag ? 'The Content agent leaves one here on Mondays and Thursdays at 12:49 PM.' : 'Connect your agents and the Content agent leaves one here every Monday and Thursday.'}</p>${meta.ag ? '' : h`<a class="btn sm" href="#agents">Connect agents</a>`}`}</section></div>
+  <div class="col"><section class="card"><h2>Have Claude edit it</h2><label class="f"><span>What is this reel?</span><textarea id="reel" rows="2" maxlength="600" placeholder="${x ? 'Leave empty to use the idea' : 'Off-season speed day, sled starts'}">${LS.get('reel') || ''}</textarea></label>
+  <ol class="steps"><li>Copy the brief.</li><li>Start a new chat in Claude and paste it.</li><li>Attach 3 to 5 clips and send.</li></ol><div class="acts"><button type="button" class="btn go" data-a="stcopy" data-v="brief">Copy the brief</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude</a></div></section>
+  <section class="card"><h2>Edit it yourself</h2><p class="soft">FRAMECUT, your own editor. It cuts on the beat, follows the athlete and has your saved look.</p><a class="btn" href="${EDITOR}" target="_blank" rel="noopener noreferrer">Open FRAMECUT</a></section>
+  <p class="soft note">Get a parent’s okay before you post anyone under 18.</p></div></div>`; };
+
 /* ----- review ----- */
 function weekStats(mon) {
   const end = C.add(mon, 6), inW = d => d >= mon && d <= end, T0 = all('task');
@@ -573,7 +589,7 @@ PAGES.settings = r => {
 let sheet = null;
 const SH = {};
 const field = (l, i) => h`<label class="f"><span>${l}</span>${i}</label>`;
-SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['agents', 'Agents', agNew().length ? agNew().length + ' new' : ''], ['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['soap', 'SOAP', soapDays().some(x => x.date === today) ? 'Done today' : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
+SH.more = () => ['Everything else', h`<nav class="moregrid" aria-label="More pages">${[['agents', 'Agents', agNew().length ? agNew().length + ' new' : ''], ['studio', 'Studio'], ['inbox', 'Inbox', all('inbox').length ? all('inbox').length + ' to sort' : ''], ['focus', 'Focus', minutesOn(today) ? hm(minutesOn(today)) : ''], ['money', 'Money'], ['goals', 'Goals'], ['identity', 'Identity', idents().length ? idents().filter(g => voted(g.id, today)).length + ' of ' + idents().length : ''], ['soap', 'SOAP', soapDays().some(x => x.date === today) ? 'Done today' : ''], ['journal', 'Journal'], ['review', 'Review'], ['review/trends', 'Stats'], ['settings', 'Settings']].map(([p, t, x]) => h`<a href="#${p}" data-a="closesheet">${ic(p === 'review/trends' ? 'stats' : p)}<span>${t}</span>${x ? h`<small>${x}</small>` : ''}</a>`)}</nav>${meta.sync && meta.sync.on ? h`<p class="soft note">${Sync.status()}</p>` : ''}`];
 SH.type = a => ['What kind of day is ' + (a.date === today ? 'today' : dayName(a.date, 1)) + '?', h`<ul class="types">${TYPES.map(t => { const d = typeInfo(t), on = typeOf(a.date).id === t; return h`<li><button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-a="settype" data-id="${t}" data-date="${a.date}"><b>${d.name}</b><small>${d.about}</small></button></li>`; })}</ul><a class="link" href="#settings" data-a="closesheet">Edit what each one shows</a>${a.date === today ? h`<button type="button" class="link" data-a="sheet" data-v="reset">Hard day? Reset</button>` : ''}`];
 SH.carry = () => { const l = leftovers(); return ['Left over', h`<p class="soft">Keep what still matters. The rest can go.</p><ul class="carry">${l.map(t => h`<li><p>${t.title}<small>${dayName(t.date)}</small></p><div class="acts"><button type="button" class="btn sm go" data-a="carry" data-v="today" data-id="${t.id}">Today</button><button type="button" class="btn sm" data-a="carry" data-v="later" data-id="${t.id}">Later</button><button type="button" class="btn sm" data-a="carry" data-v="done" data-id="${t.id}">Did it</button><button type="button" class="btn sm quiet" data-a="carry" data-v="drop" data-id="${t.id}">Drop</button></div></li>`)}</ul>`]; };
 const planFields = d => { const p = planOf(d); return h`${field('What could get in the way', h`<input type="text" data-auto="plan" data-p="block" data-date="${d}" value="${p.block}" maxlength="300" placeholder="Optional" autocomplete="off">`)}${field('If so, I will', h`<input type="text" data-auto="plan" data-p="then" data-date="${d}" value="${p.then}" maxlength="300" placeholder="Optional" autocomplete="off">`)}`; };
@@ -670,7 +686,7 @@ function paint() {
   setSky(); document.body.classList.toggle('focusing', p === 'focus' && !!meta.timer && !meta.timer.brk); cap.placeholder = p === 'focus' ? 'Park a thought' : 'Write it down'; document.body.dataset.page = p; view.innerHTML = val(PAGES[p](route())); stale = false;
   if (kept.length) { const now = new Map(fields()); kept.forEach(([n, v]) => { if (now.has(n)) now.get(n).value = v; }); }
   document.querySelectorAll('#nav [data-nav]').forEach(a => { const on = a.dataset.nav === (p === 'goals' && !wide.matches ? 'plan' : p); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['agents', 'inbox', 'focus', 'money', 'identity', 'soap', 'journal', 'review', 'settings'].includes(p));
+  const m = $('#nav .morebtn'), n = all('inbox').length; m.classList.toggle('on', ['agents', 'studio', 'inbox', 'focus', 'money', 'identity', 'soap', 'journal', 'review', 'settings'].includes(p));
   document.querySelectorAll('.badge').forEach(b => b.remove()); if (n) [m, $('#nav [data-nav=inbox]')].forEach(x => { const b = document.createElement('i'); b.className = 'badge'; b.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n + ' to sort'); x.append(b); });
   $('#run').innerHTML = meta.timer ? val(h`<a href="#focus"><span>${meta.timer.title}</span><b data-live="time">${T.face(meta.timer)}</b></a>${meta.timer.run ? h`<button type="button" class="btn sm" data-a="tpause">Pause</button>` : h`<button type="button" class="btn sm" data-a="tresume">Resume</button>`}`) : '';
   document.title = p === 'today' ? 'First Light' : p === 'soap' ? 'SOAP | First Light' : p[0].toUpperCase() + p.slice(1) + ' | First Light';
@@ -693,6 +709,7 @@ wide.addEventListener('change', later);
 
 /* ================= actions ================= */
 const A = {
+  async stcopy(e) { const b = e.dataset.v === 'brief'; try { await navigator.clipboard.writeText(b ? stBrief() : stPart(stIdea(), 'caption')); toast(b ? 'Brief copied. Paste it in Claude with your clips.' : 'Caption copied.'); } catch (x) { toast('Copying was blocked. Try again.'); } },
   agnow() { AG.run(true); }, agall() { ui.agAll = true; paint(); }, agback(e) { const o = agAsk(), q = o.asks[e.dataset.id]; if (q) AG.save({ seen: o.seen, asks: { ...o.asks, [q.id]: { id: q.id, at: q.at, gone: true } } }); paint(); },
   agoff() { ['ag', 'agFeed', 'agAsk', 'agDirty', 'agAt'].forEach(k => setMeta(k, null)); ui.agOpen = null; AG.msg = ''; paint(); toast('Disconnected here. The agents keep running.'); },
   skip(e, ev) { ev.preventDefault(); view.focus(); },
@@ -934,6 +951,7 @@ function capture() {
   paint();
 }
 A.filedx = () => { $('#filed').hidden = true; };
+document.addEventListener('input', e => { if (e.target.id === 'reel') LS.set('reel', e.target.value); });
 cap.addEventListener('input', () => { LS.set('draft', cap.value); capHint(); });
 cap.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); capture(); } if (e.key === 'Escape') cap.blur(); });
 cap.addEventListener('focus', () => { document.body.classList.add('capping'); T.tick(); }); cap.addEventListener('blur', () => setTimeout(() => { document.body.classList.remove('capping'); T.tick(); }, 250));
