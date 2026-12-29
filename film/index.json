@@ -1,7 +1,304 @@
 {
  "version": 1,
- "updated": "2026-12-14T08:06:16",
+ "updated": "2026-12-29T00:07:30",
  "clips": [
+  {
+   "id": "2026-12-22-accel-a878bbc3b0",
+   "athId": "ds-grace-pietre",
+   "athName": "Grace Pietre",
+   "date": "2026-12-22",
+   "move": "accel",
+   "view": "side",
+   "rubric": "v1.1",
+   "auto": {
+    "score": 67,
+    "grade": "D",
+    "checks": [
+     {
+      "key": "trunk_s1",
+      "label": "Trunk lean, step 1",
+      "value": 42.1,
+      "unit": "\u00b0 fwd",
+      "pts": 3,
+      "w": 2,
+      "target": "40\u201360\u00b0"
+     },
+     {
+      "key": "shin_td",
+      "label": "Shin angle at touchdown, steps 1\u20133",
+      "value": 32.3,
+      "unit": "\u00b0 fwd",
+      "pts": 2,
+      "w": 3,
+      "target": "35\u201360\u00b0 forward"
+     },
+     {
+      "key": "td_under",
+      "label": "Foot lands under / behind hips",
+      "value": 0.1,
+      "unit": "\u00d7 leg",
+      "pts": 2,
+      "w": 3,
+      "target": "at or behind the hip"
+     },
+     {
+      "key": "hip_ext",
+      "label": "Hip extension at toe-off",
+      "value": 130.3,
+      "unit": "\u00b0",
+      "pts": 1,
+      "w": 2,
+      "target": "\u2265160\u00b0"
+     },
+     {
+      "key": "rise",
+      "label": "Gradual rise (biggest jump in trunk angle step to step)",
+      "value": 13.4,
+      "unit": "\u00b0",
+      "pts": 2,
+      "w": 2,
+      "target": "\u226410\u00b0 per step"
+     }
+    ],
+    "measured": 5,
+    "total": 5
+   },
+   "coach": null,
+   "quality": {
+    "frames": 72,
+    "fps": 30.0,
+    "tracked": 49,
+    "tracked_pct": 68,
+    "contacts": 3,
+    "onset": 7,
+    "leg_px": 188,
+    "stride": 1,
+    "warnings": [],
+    "confidence": "low",
+    "steps_checked": true
+   },
+   "note": "IMG_8615",
+   "frames": [
+    {
+     "src": "film/ds-grace-pietre/2026-12-22-accel-a878bbc3b0-1.jpg",
+     "label": "Step 1 touchdown",
+     "t": 0.7
+    },
+    {
+     "src": "film/ds-grace-pietre/2026-12-22-accel-a878bbc3b0-2.jpg",
+     "label": "Step 1 toe-off",
+     "t": 0.9
+    },
+    {
+     "src": "film/ds-grace-pietre/2026-12-22-accel-a878bbc3b0-3.jpg",
+     "label": "Step 2 touchdown",
+     "t": 0.93
+    },
+    {
+     "src": "film/ds-grace-pietre/2026-12-22-accel-a878bbc3b0-4.jpg",
+     "label": "Step 3 trunk",
+     "t": 1.17
+    }
+   ]
+  },
+  {
+   "id": "2026-12-22-accel-525da10bae",
+   "athId": "ds-kailea-silva",
+   "athName": "Kailea Silva",
+   "date": "2026-12-22",
+   "move": "accel",
+   "view": "side",
+   "rubric": "v1.1",
+   "auto": {
+    "score": 78,
+    "grade": "C",
+    "checks": [
+     {
+      "key": "trunk_s1",
+      "label": "Trunk lean, step 1",
+      "value": 52.4,
+      "unit": "\u00b0 fwd",
+      "pts": 3,
+      "w": 2,
+      "target": "40\u201360\u00b0"
+     },
+     {
+      "key": "shin_td",
+      "label": "Shin angle at touchdown, steps 1\u20133",
+      "value": 33.0,
+      "unit": "\u00b0 fwd",
+      "pts": 2,
+      "w": 3,
+      "target": "35\u201360\u00b0 forward"
+     },
+     {
+      "key": "td_under",
+      "label": "Foot lands under / behind hips",
+      "value": 0.1,
+      "unit": "\u00d7 leg",
+      "pts": 2,
+      "w": 3,
+      "target": "at or behind the hip"
+     },
+     {
+      "key": "hip_ext",
+      "label": "Hip extension at toe-off",
+      "value": 172.2,
+      "unit": "\u00b0",
+      "pts": 3,
+      "w": 2,
+      "target": "\u2265160\u00b0"
+     },
+     {
+      "key": "rise",
+      "label": "Gradual rise (biggest jump in trunk angle step to step)",
+      "value": 14.8,
+      "unit": "\u00b0",
+      "pts": 2,
+      "w": 2,
+      "target": "\u226410\u00b0 per step"
+     }
+    ],
+    "measured": 5,
+    "total": 5
+   },
+   "coach": null,
+   "quality": {
+    "frames": 72,
+    "fps": 30.0,
+    "tracked": 50,
+    "tracked_pct": 69,
+    "contacts": 3,
+    "onset": 14,
+    "leg_px": 193,
+    "stride": 1,
+    "warnings": [],
+    "confidence": "low",
+    "steps_checked": true
+   },
+   "note": "IMG_8614",
+   "frames": [
+    {
+     "src": "film/ds-kailea-silva/2026-12-22-accel-525da10bae-1.jpg",
+     "label": "Step 1 touchdown",
+     "t": 0.9
+    },
+    {
+     "src": "film/ds-kailea-silva/2026-12-22-accel-525da10bae-2.jpg",
+     "label": "Step 1 toe-off",
+     "t": 1.1
+    },
+    {
+     "src": "film/ds-kailea-silva/2026-12-22-accel-525da10bae-3.jpg",
+     "label": "Step 2 touchdown",
+     "t": 1.17
+    },
+    {
+     "src": "film/ds-kailea-silva/2026-12-22-accel-525da10bae-4.jpg",
+     "label": "Step 3 trunk",
+     "t": 1.43
+    }
+   ]
+  },
+  {
+   "id": "2026-12-22-accel-49a6beecd1",
+   "athId": "ds-dani-ciuci",
+   "athName": "Dani Ciuci",
+   "date": "2026-12-22",
+   "move": "accel",
+   "view": "side",
+   "rubric": "v1.1",
+   "auto": {
+    "score": 83,
+    "grade": "B",
+    "checks": [
+     {
+      "key": "trunk_s1",
+      "label": "Trunk lean, step 1",
+      "value": 49.1,
+      "unit": "\u00b0 fwd",
+      "pts": 3,
+      "w": 2,
+      "target": "40\u201360\u00b0"
+     },
+     {
+      "key": "shin_td",
+      "label": "Shin angle at touchdown, steps 1\u20133",
+      "value": 26.8,
+      "unit": "\u00b0 fwd",
+      "pts": 2,
+      "w": 3,
+      "target": "35\u201360\u00b0 forward"
+     },
+     {
+      "key": "td_under",
+      "label": "Foot lands under / behind hips",
+      "value": 0.1,
+      "unit": "\u00d7 leg",
+      "pts": 2,
+      "w": 3,
+      "target": "at or behind the hip"
+     },
+     {
+      "key": "hip_ext",
+      "label": "Hip extension at toe-off",
+      "value": 168.3,
+      "unit": "\u00b0",
+      "pts": 3,
+      "w": 2,
+      "target": "\u2265160\u00b0"
+     },
+     {
+      "key": "rise",
+      "label": "Gradual rise (biggest jump in trunk angle step to step)",
+      "value": 8.7,
+      "unit": "\u00b0",
+      "pts": 3,
+      "w": 2,
+      "target": "\u226410\u00b0 per step"
+     }
+    ],
+    "measured": 5,
+    "total": 5
+   },
+   "coach": null,
+   "quality": {
+    "frames": 72,
+    "fps": 30.0,
+    "tracked": 55,
+    "tracked_pct": 76,
+    "contacts": 3,
+    "onset": 16,
+    "leg_px": 172,
+    "stride": 1,
+    "warnings": [],
+    "confidence": "low",
+    "steps_checked": true
+   },
+   "note": "IMG_8616",
+   "frames": [
+    {
+     "src": "film/ds-dani-ciuci/2026-12-22-accel-49a6beecd1-1.jpg",
+     "label": "Step 1 touchdown",
+     "t": 0.97
+    },
+    {
+     "src": "film/ds-dani-ciuci/2026-12-22-accel-49a6beecd1-2.jpg",
+     "label": "Step 1 toe-off",
+     "t": 1.13
+    },
+    {
+     "src": "film/ds-dani-ciuci/2026-12-22-accel-49a6beecd1-3.jpg",
+     "label": "Step 2 touchdown",
+     "t": 1.2
+    },
+    {
+     "src": "film/ds-dani-ciuci/2026-12-22-accel-49a6beecd1-4.jpg",
+     "label": "Step 3 trunk",
+     "t": 1.43
+    }
+   ]
+  },
   {
    "id": "2026-12-13-accel-f77518f9fa",
    "athId": "ds-maria-barrios",
