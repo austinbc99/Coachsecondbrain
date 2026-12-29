@@ -23632,10 +23632,22 @@ const D=window.DAYS={ver:'1.0',
       {t:'1:00',who:['Leah Larit'],note:'60 min. Week 4 retest: tests first.'},
       {t:'2:00',who:['Scarlet'],note:'60 min small group. No program loaded.'},
       {t:'3:00',who:['Luca S.'],note:'60 min. No program loaded.'}
+    ],
+    '2026-12-29':[
+      {t:'8:00',who:['Michael Roe'],note:'30 min. No program loaded.'},
+      {t:'8:30',who:['Weylin'],note:'45 min. No program loaded.'},
+      {t:'9:15',who:['Ari Kovlakas'],note:'60 min. No program loaded.'},
+      {t:'10:15',who:['Dani Ciuci','Grace Pietre','Kailea Silva'],note:'60 min group. Week 1 Day A, jump tests first.'},
+      {t:'11:15',who:['Maeve Best'],note:'60 min. Week 1, tests first.'},
+      {t:'12:15',who:['Brendan Barrett'],note:'60 min. No program loaded.'},
+      {t:'1:15',who:['Jackson'],note:'60 min. No program loaded.'},
+      {t:'2:15',who:['Chloe Smith'],note:'60 min.'},
+      {t:'3:15',who:['Ella Weiss'],note:'45 min. Week 2 Day B.'}
     ]
   },
   pins:{
-    '2026-12-28':[['Chase Powers',3,'Day A','chase-off-dec26-v1'],['Leah Larit',4,'Day A','leah-fh-nov26-v1']].concat(G5.map(n=>[n,2,'Day C','grp-nov26-']))
+    '2026-12-28':[['Chase Powers',3,'Day A','chase-off-dec26-v1'],['Leah Larit',4,'Day A','leah-fh-nov26-v1']].concat(G5.map(n=>[n,2,'Day C','grp-nov26-'])),
+    '2026-12-29':[['Ella Weiss',2,'Day B','ella-dec26-']]
   }};
 const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, set=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 const keep=()=>{try{save();}catch(e){console.warn('[DAYS] save',e);}};
@@ -23666,13 +23678,28 @@ D.pin=function(date){
   });
   return n;
 };
+/* someone on the day whose profile lands after the day was built (a new client, a slow sync) joins it once; if he takes them off, they stay off */
+D.late=function(date){
+  const cur=S.schedule&&S.schedule[date];if(!cur||cur.src!=='claude')return false;
+  const key='days_in_'+date;let seen=[];try{seen=JSON.parse(get(key)||'[]');}catch(e){}
+  const p=TD.plan(date)||{},ids=(p.ids||[]).slice(),gids=(p.gids||[]).slice();if(!ids.length&&!gids.length)return false;
+  let n=0,k=seen.length;
+  cur.slots.forEach(s=>{
+    const m=DS.resolve(s).filter(x=>x.a).map(x=>x.a.id);
+    m.forEach(i=>{if(seen.includes(i))return;seen.push(i);if(!ids.includes(i)){ids.push(i);n++;}});
+    if(m.length>1&&m.length===s.who.length){const g=(S.groups||[]).find(g=>m.every(i=>(g.athIds||[]).includes(i)));if(g&&!seen.includes(g.id)){seen.push(g.id);if(!gids.includes(g.id)){gids.push(g.id);n++;}}}
+  });
+  if(seen.length!==k)set(key,JSON.stringify(seen));
+  if(n)TD.setPlan(ids,gids,date);
+  return n>0;
+};
 function run(){
   if(typeof S!=='object'||!S||!Array.isArray(S.athletes)||!S.athletes.length||!S.programs||!window.DS||!DS.autoPlan||!window.TD||!TD.plan||!TD.setPlan||!window.WS||!WS.pin)return false;
   Object.keys(D.list).forEach(k=>{DS.DAYS[k]=D.list[k];});
   const date=DS.today();if(!D.list[date])return true;
-  const a=D.publish(date),b=D.pin(date),c=DS.autoPlan();
-  if(a||b)keep();
-  if((a||b||c)&&S.page==='today'&&TD.render)try{TD.render();}catch(e){}
+  const a=D.publish(date),b=D.pin(date),c=DS.autoPlan(),d=D.late(date);
+  if(a||b||d)keep();
+  if((a||b||c||d)&&S.page==='today'&&TD.render)try{TD.render();}catch(e){}
   return true;
 }
 /* run after the roster is there, and again as cloud data and late programs arrive */
