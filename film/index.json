@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-29T00:07:30",
+ "updated": "2026-12-29T00:13:08",
  "clips": [
   {
    "id": "2026-12-22-accel-a878bbc3b0",
@@ -63,7 +63,12 @@
     "measured": 5,
     "total": 5
    },
-   "coach": null,
+   "coach": {
+    "grade": "D",
+    "note": "Austin: around same",
+    "date": "2026-12-29",
+    "agreed": true
+   },
    "quality": {
     "frames": 72,
     "fps": 30.0,
@@ -162,7 +167,12 @@
     "measured": 5,
     "total": 5
    },
-   "coach": null,
+   "coach": {
+    "grade": "C",
+    "note": "Austin: around same",
+    "date": "2026-12-29",
+    "agreed": true
+   },
    "quality": {
     "frames": 72,
     "fps": 30.0,
@@ -261,7 +271,12 @@
     "measured": 5,
     "total": 5
    },
-   "coach": null,
+   "coach": {
+    "grade": "B",
+    "note": "Austin: around same",
+    "date": "2026-12-29",
+    "agreed": true
+   },
    "quality": {
     "frames": 72,
     "fps": 30.0,

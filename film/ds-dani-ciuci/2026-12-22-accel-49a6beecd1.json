@@ -97,5 +97,10 @@
   }
  ],
  "note": "IMG_8616",
- "coach": null
+ "coach": {
+  "grade": "B",
+  "note": "Austin: around same",
+  "date": "2026-12-29",
+  "agreed": true
+ }
 }
