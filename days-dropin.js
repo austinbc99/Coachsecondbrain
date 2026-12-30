@@ -27,11 +27,19 @@ const D=window.DAYS={ver:'1.0',
       {t:'1:15',who:['Jackson'],note:'60 min. No program loaded.'},
       {t:'2:15',who:['Chloe Smith'],note:'60 min.'},
       {t:'3:15',who:['Ella Weiss'],note:'45 min. Week 2 Day B.'}
+    ],
+    '2026-12-30':[
+      {t:'11:45',who:['Leighton Brady'],note:'60 min. Booked as Ryder + Nolan (shared profile).'},
+      {t:'1:45',who:['Liv DiBlasi'],note:'60 min. Week 3 Day A.'},
+      {t:'2:45',who:['Luca S.'],note:'45 min. Session 1: COD + decel + strength.'},
+      {t:'3:30',who:['Leah Larit'],note:'60 min. Week 4 Day B retest: tests first.'},
+      {t:'4:30',who:['Frank Branca','Matthew Branca'],note:'60 min. Session 1: speed baseline.'}
     ]
   },
   pins:{
     '2026-12-28':[['Chase Powers',3,'Day A','chase-off-dec26-v1'],['Leah Larit',4,'Day A','leah-fh-nov26-v1']].concat(G5.map(n=>[n,2,'Day C','grp-nov26-'])),
-    '2026-12-29':[['Ella Weiss',2,'Day B','ella-dec26-']]
+    '2026-12-29':[['Ella Weiss',2,'Day B','ella-dec26-']],
+    '2026-12-30':[['Leighton Brady',2,'Day A','leighton-dec26-b1'],['Liv DiBlasi',3,'Day A','grp-nov26-'],['Leah Larit',4,'Day B','leah-fh-nov26-v1']]
   }};
 const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, set=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
 const keep=()=>{try{save();}catch(e){console.warn('[DAYS] save',e);}};
